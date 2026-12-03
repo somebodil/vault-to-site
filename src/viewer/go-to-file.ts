@@ -1,7 +1,6 @@
-import type { SiteIndex } from "../site-format.ts";
 import { el } from "./dom.ts";
 import { foldedNameScore, foldName } from "./find.ts";
-import { titleOf } from "./note.ts";
+import { titleOf, type SiteIndex } from "../site-format.ts";
 import { commonKeys, openPrompt } from "./prompt.ts";
 
 export interface GoToFileHost {

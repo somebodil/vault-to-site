@@ -14,7 +14,7 @@
  */
 
 /** Where a line starts or ends: a text node and an offset in it, or an element as a whole (offset -1) */
-export type LinePoint = [node: Node, offset: number];
+type LinePoint = [node: Node, offset: number];
 
 export interface NoteLine {
   /** Its words, with each run of spaces made one. Empty for a picture, a formula or a diagram, and for an empty row of code. */

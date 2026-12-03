@@ -1,5 +1,5 @@
 import type { SiteIndex } from "../site-format.ts";
-import { el, iconNodes } from "./dom.ts";
+import { el, iconNodes, setCollapsed } from "./dom.ts";
 
 /** A folder of the tree of the site */
 export interface Folder {
@@ -105,8 +105,7 @@ export function treeView(root: Folder, index: SiteIndex, triangle: string, open:
       fill(entry.children, entry.folder);
       entry.isMade = true;
     }
-    entry.item.classList.toggle("is-collapsed", !isOpen);
-    entry.item.querySelector(":scope > .tree-item-self > .collapse-icon")?.classList.toggle("is-collapsed", !isOpen);
+    setCollapsed(entry.item, !isOpen);
     if (isOpen && isKept) {
       open.add(path);
     } else if (!isOpen) {

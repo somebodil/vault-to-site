@@ -457,13 +457,7 @@ function zoomDiagram(place: HTMLElement): Zoom | null {
     if (event.target !== svg) {
       return;
     }
-    let isKeys = true;
-    try {
-      isKeys = svg.matches(":focus-visible");
-    } catch {
-      // A browser that does not know it shows the ring
-    }
-    put(svg, "outline", isKeys ? "" : "none");
+    put(svg, "outline", svg.matches(":focus-visible") ? "" : "none");
   });
 
   // ---- The wheel with Ctrl or Cmd, and a pinch on a trackpad: heard only while the diagram can zoom ----
@@ -541,19 +535,19 @@ function zoomDiagram(place: HTMLElement): Zoom | null {
 const zooms = new Map<Element, Zoom>();
 /** The places that changed their size, drawn again at the next frame: drawn at once, they would change the sizes the observer is still telling of */
 const changed = new Set<Element>();
-const watching =
-  typeof ResizeObserver === "function"
-    ? new ResizeObserver((entries) => {
-        if (changed.size === 0) {
-          window.requestAnimationFrame(() => {
-            const places = [...changed];
-            changed.clear();
-            places.forEach((place) => zooms.get(place)?.resized());
-          });
-        }
-        entries.forEach((entry) => changed.add(entry.target));
-      })
-    : null;
+/** Made when a diagram is first found, not when the script is read: the tests read it where there is no page */
+let watching: ResizeObserver | null = null;
+const watcher = (): ResizeObserver =>
+  (watching ??= new ResizeObserver((entries) => {
+    if (changed.size === 0) {
+      window.requestAnimationFrame(() => {
+        const places = [...changed];
+        changed.clear();
+        places.forEach((place) => zooms.get(place)?.resized());
+      });
+    }
+    entries.forEach((entry) => changed.add(entry.target));
+  }));
 
 /**
  * Makes the diagrams in `root` zoom as in Obsidian: a note that is shown, or
@@ -563,7 +557,7 @@ const watching =
 export function zoomDiagrams(root: ParentNode): void {
   for (const place of Array.from(zooms.keys())) {
     if (!place.isConnected) {
-      watching?.unobserve(place);
+      watcher().unobserve(place);
       zooms.delete(place);
     }
   }
@@ -574,7 +568,7 @@ export function zoomDiagrams(root: ParentNode): void {
     const zoom = zoomDiagram(place);
     if (zoom !== null) {
       zooms.set(place, zoom);
-      watching?.observe(place);
+      watcher().observe(place);
     }
   }
 }

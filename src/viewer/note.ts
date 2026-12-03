@@ -1,11 +1,6 @@
-import { readNoteAddress, type PropertyEntry, type PropertyValue } from "../site-format.ts";
+import { readNoteAddress, titleOf, type PropertyEntry, type PropertyValue } from "../site-format.ts";
 import { readNote } from "../lines.ts";
-import { el, iconNodes } from "./dom.ts";
-
-/** The name of a note or file, without its folder and without `.md` */
-export function titleOf(path: string): string {
-  return path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
-}
+import { el, iconNodes, onPress } from "./dom.ts";
 
 /**
  * A heading as it is compared when a link names it in other letters than it
@@ -180,13 +175,7 @@ export function propertiesView(props: PropertyEntry[], icons: Record<string, str
   const fold = (): void => {
     indicator.classList.toggle("is-collapsed", container.classList.toggle("is-collapsed"));
   };
-  heading.addEventListener("click", fold);
-  heading.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      fold();
-    }
-  });
+  onPress(heading, fold);
   container.append(
     heading,
     el("div", { cls: "metadata-content" }, [

@@ -1,6 +1,6 @@
 import { noteLines } from "../lines.ts";
 import type { LockKeys } from "../lock.ts";
-import { fileAddress, lineAddress, readNoteAddress, type NotePage, type NotePlace, type SearchPart, type SiteGlobal, type SiteIndex } from "../site-format.ts";
+import { fileAddress, lineAddress, type NotePage, type NotePlace, readNoteAddress, type SearchPart, type SiteGlobal, type SiteIndex, titleOf } from "../site-format.ts";
 import { chosenTheme, el, iconButton, kept, loadData, setIcon } from "./dom.ts";
 import { missingParts, type Haystack } from "./find.ts";
 import { createFind } from "./find-in-files.ts";
@@ -12,7 +12,7 @@ import { ACTIONS, defaultsOf, hotkeyOf, isTyped, readHotkeys, sameHotkey, writeH
 import { lineView } from "./line-view.ts";
 import { lockAgain, lockedData, lockedFiles, openLocked, type LockedFiles } from "./lock.ts";
 import { outlineView } from "./outline.ts";
-import { copyText, fileView, findHeading, noteBlocks, noteNodes, noteOfAddress, propertiesView, sameAddress, titleOf } from "./note.ts";
+import { copyText, fileView, findHeading, noteBlocks, noteNodes, noteOfAddress, propertiesView, sameAddress } from "./note.ts";
 import { watchPreviews } from "./preview.ts";
 import { closePrompt } from "./prompt.ts";
 import { openSettings } from "./settings.ts";
@@ -633,11 +633,9 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
     };
     closeOnNarrow();
 
-    // As in the reading view of Obsidian: what stands above the note is one block that is not of the note,
-    // the blocks of the note follow it, and a block that is not of the note ends it. Rules of Obsidian go
-    // by these: the first block of a note has no space above it, and the last one keeps the space below it.
+    // What stands above the note, its title and its properties, is one block; the blocks of the note follow it
     const header = el("div", { cls: "mod-header mod-ui" });
-    const parts: Node[] = [el("div", { cls: "markdown-preview-pusher" }), header];
+    const parts: Node[] = [header];
     let headings: [number, string][] = [];
     let noteLinesOf: ReturnType<typeof noteLines> = [];
     if (index.inlineTitle) {
@@ -678,11 +676,11 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
       parts.push(...noteBlocks(nodes));
       headings = page.h;
     }
-    parts.push(el("div", { cls: "mod-footer mod-ui" }));
+    // The room of the numbers first: set after the note is in place, it would lay the new note out twice
+    lines.set(noteLinesOf);
     sizer.replaceChildren(...parts);
     current = id;
     dress(sizer, canFold("lists"));
-    lines.set(noteLinesOf);
     if (canFold("headings")) {
       addFolding(sizer, triangle);
     }

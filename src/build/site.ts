@@ -158,10 +158,8 @@ async function build(
     locks = { keys, salt };
     // The names of the files are made of their paths with a key: the names of a site that is not locked can be
     // made by anyone, who would so learn whether a path they think of is in the site
-    const names = new Map<string, string>();
-    for (const path of [...choice.notes, ...choice.files, ...choice.extra.map((file) => OWN_PATH + file.to)]) {
-      names.set(path, await keyedName(keys, path));
-    }
+    const paths = [...choice.notes, ...choice.files, ...choice.extra.map((file) => OWN_PATH + file.to)];
+    const names = new Map(await Promise.all(paths.map(async (path) => [path, await keyedName(keys, path)] as const)));
     keyed = (path) => names.get(path) ?? "";
   }
   const sealed = locks;

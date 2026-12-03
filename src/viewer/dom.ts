@@ -36,14 +36,25 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 export function iconButton(icons: Record<string, string>, icon: string, label: string, onClick: () => void): HTMLElement {
   const button = el("div", { cls: "clickable-icon v2s-button", attr: { "aria-label": label, role: "button", tabindex: "0" } });
   setIcon(button, icons, icon, label);
-  button.addEventListener("click", onClick);
-  button.addEventListener("keydown", (event) => {
+  onPress(button, onClick);
+  return button;
+}
+
+/** What an element that acts as a button does when it is clicked, or pressed with Enter or Space while it has the focus */
+export function onPress(target: HTMLElement, act: () => void): void {
+  target.addEventListener("click", act);
+  target.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      onClick();
+      act();
     }
   });
-  return button;
+}
+
+/** Opens or closes a row of a tree, and turns its sign with it */
+export function setCollapsed(item: HTMLElement, isCollapsed: boolean): void {
+  item.classList.toggle("is-collapsed", isCollapsed);
+  item.querySelector(":scope > .tree-item-self > .collapse-icon")?.classList.toggle("is-collapsed", isCollapsed);
 }
 
 export function setIcon(target: HTMLElement, icons: Record<string, string>, icon: string, label: string): void {
@@ -60,7 +71,7 @@ export function setIcon(target: HTMLElement, icons: Record<string, string>, icon
  * note, or an icon. The browser reads it in a document of its own, where
  * nothing of it runs and nothing is fetched, and the nodes are moved here.
  */
-export function htmlNodes(html: string): Node[] {
+function htmlNodes(html: string): Node[] {
   const parsed = new DOMParser().parseFromString(html, "text/html");
   return Array.from(document.adoptNode(parsed.body).childNodes);
 }

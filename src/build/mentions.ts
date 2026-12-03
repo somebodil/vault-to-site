@@ -9,6 +9,8 @@
  * not change the pages: whether a name may show is for the person to say.
  */
 
+import { titleOf } from "../site-format.ts";
+
 /** A note that is kept out, and the notes of the site that show its name */
 export interface Mention {
   /** Path of the note that is kept out */
@@ -30,9 +32,6 @@ function fold(text: string): string {
   return text.normalize("NFC").toLowerCase().replace(/[^\S\n]+/g, " ");
 }
 
-function nameOf(path: string): string {
-  return path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
-}
 
 /** A letter or digit of the Latin script: where a name ends with one and another one follows, that is a longer word and another word */
 const LATIN = /[0-9a-z\u00c0-\u024f]/i;
@@ -43,8 +42,6 @@ interface MentionFinder {
   add(path: string, text: string): void;
   /** What was found so far */
   found(): Mention[];
-  /** True when the name of one of the notes stands in a text. Nothing is kept of it. */
-  names(text: string): boolean;
 }
 
 /**
@@ -65,7 +62,7 @@ export function mentionFinder(keptOut: readonly string[]): MentionFinder {
    */
   const byFirstWord = new Map<string, { shapes: { lead: number; length: number }[]; paths: Map<string, string[]> }>();
   for (const path of keptOut) {
-    const name = fold(nameOf(path));
+    const name = fold(titleOf(path));
     WORD.lastIndex = 0;
     const first = WORD.exec(name);
     if (name.length < SHORTEST || first === null) {
@@ -91,7 +88,7 @@ export function mentionFinder(keptOut: readonly string[]): MentionFinder {
   const shown = new Map<string, Set<string>>();
 
   /** Goes through a text and gives the notes whose name stands in it to `hit`. `hit` ends the walk by answering true. */
-  const scan = (pageText: string, hit: (paths: readonly string[]) => boolean): void => {
+  const scan = (pageText: string, hit: (paths: readonly string[]) => void): void => {
     if (byFirstWord.size === 0) {
       return;
     }
@@ -112,8 +109,8 @@ export function mentionFinder(keptOut: readonly string[]): MentionFinder {
             continue;
           }
           const goesOn = LATIN.test(text.charAt(start + shape.length)) && LATIN.test(name.charAt(name.length - 1));
-          if (!goesOn && hit(paths)) {
-            return;
+          if (!goesOn) {
+            hit(paths);
           }
         }
       }
@@ -131,13 +128,7 @@ export function mentionFinder(keptOut: readonly string[]): MentionFinder {
           }
           pagesOf.add(pagePath);
         }
-        return false;
       });
-    },
-    names(text) {
-      let isNamed = false;
-      scan(text, () => (isNamed = true));
-      return isNamed;
     },
     found() {
       return [...shown]

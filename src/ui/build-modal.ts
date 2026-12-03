@@ -307,6 +307,25 @@ export class BuildModal extends Modal {
                 settings.format = value === "folder" ? "folder" : "zip";
               });
               drawPlace();
+              readFiles();
+            });
+        })
+        .addText((text) => {
+          text.setValue(isZip ? this.settings.zip : this.settings.folder);
+          text.onChange((value) => {
+            this.change((settings) => {
+              if (isZip) {
+                settings.zip = value.trim();
+              } else {
+                settings.folder = value.trim();
+              }
+            });
+          });
+          // When the typing is over: the files of the vault are read again without what the build writes
+          text.inputEl.addEventListener("blur", readFiles);
+        });
+    };
+    drawPlace();
 
     const lockRow = new Setting(contentEl).setName("Lock with a password");
     const sayLock = (): void => {
@@ -333,25 +352,6 @@ export class BuildModal extends Modal {
       });
     });
     sayLock();
-              readFiles();
-            });
-        })
-        .addText((text) => {
-          text.setValue(isZip ? this.settings.zip : this.settings.folder);
-          text.onChange((value) => {
-            this.change((settings) => {
-              if (isZip) {
-                settings.zip = value.trim();
-              } else {
-                settings.folder = value.trim();
-              }
-            });
-          });
-          // When the typing is over: the files of the vault are read again without what the build writes
-          text.inputEl.addEventListener("blur", readFiles);
-        });
-    };
-    drawPlace();
 
     new Setting(contentEl).addButton((button) => {
       review = button;

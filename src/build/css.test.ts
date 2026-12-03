@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { rewriteCss, splitRules, topRuleCount, withoutComments, type CssChoice } from "./css.ts";
-
-const keepAll: CssChoice = { drops: () => false };
-const text = (css: string, choice: CssChoice = keepAll): string =>
-  rewriteCss(css, choice)
-    .filter((piece) => typeof piece === "string")
-    .join("");
+import { rewriteCss, splitRules, topRuleCount, withoutComments } from "./css.ts";
 
 describe("splitRules", () => {
   it("cuts a sheet into its rules and statements", () => {
@@ -35,7 +29,7 @@ describe("splitRules", () => {
       { prelude: ".c\\{d", block: " e: f " },
     ]);
     // The rule is closed, so the sheet after it stays outside it
-    assert.equal(text(sheet), ".a\\[\\'\\'\\]::after{\n  --tw-content: '';\n  content: var(--tw-content);\n}\n.next{ a: b }\n.c\\{d{ e: f }\n");
+    assert.equal(rewriteCss(sheet), ".a\\[\\'\\'\\]::after{\n  --tw-content: '';\n  content: var(--tw-content);\n}\n.next{ a: b }\n.c\\{d{ e: f }\n");
     assert.equal(topRuleCount(sheet), 3);
   });
 
@@ -56,47 +50,24 @@ describe("withoutComments", () => {
 describe("rewriteCss", () => {
   it("writes every declaration as it was written, also one a browser does not give back", () => {
     const hr = "hr{border:none;border-top:var(--hr-thickness) solid;border-color:var(--hr-color);margin:2rem 0}";
-    assert.equal(text(hr), hr + "\n");
+    assert.equal(rewriteCss(hr), hr + "\n");
   });
 
-  it("leaves out the rules the choice names, also inside a rule that holds rules, and such a rule that is left empty", () => {
-    const choice: CssChoice = { drops: (selector) => selector.includes("[data-path") };
-    const css = 'a{b:c} .x[data-path="Private"]{d:e} @media print{ .y[data-path^="P"]{f:g} h{i:j} } @supports (x:y){ .z[data-path]{k:l} }';
-    assert.equal(text(css, choice), "a{b:c}\n@media print{\nh{i:j}\n}\n");
-  });
-
-  it("gives a rule with rules of its own in its block to the choice with that block", () => {
-    const choice: CssChoice = { drops: (selector, block) => (selector + block).includes("[data-path") };
-    assert.equal(text('.a{color:red; .b[data-path="x"]{c:d}} .e{f:g}', choice), ".e{f:g}\n");
-  });
-
-  it("leaves out a rule that holds rules when what stands before its block is named by the choice", () => {
-    const choice: CssChoice = { drops: (selector) => selector.includes("Diary") };
-    assert.equal(text('@scope ([aria-label="Diary"]) { a{b:c} } @media print{ d{e:f} }', choice), "@media print{\nd{e:f}\n}\n");
+  it("writes the rules inside a rule that holds rules, and leaves out such a rule that holds nothing", () => {
+    assert.equal(rewriteCss("a{b:c} @media print{ h{i:j} } @supports (x:y){ }"), "a{b:c}\n@media print{\nh{i:j}\n}\n");
   });
 
   it("keeps the rules that hold no rules of the page as they are", () => {
     const css = "@keyframes spin{from{a:b}to{c:d}}\n@font-face{font-family:x;src:url(a.woff2)}\n@layer base, theme;\n@property --x{syntax:'*';inherits:false}\n";
-    assert.equal(text(css, { drops: () => true }), css);
+    assert.equal(rewriteCss(css), css);
   });
 
-  it("sets apart the sheets that are taken in, where they stood, and drops the line about how the file is stored", () => {
-    assert.deepEqual(rewriteCss(`@charset "utf-8"; @import url("https://fonts.example/a.css") screen; a{b:c} @import 'local.css'; @import url(bare.css) layer(x);`, keepAll), [
-      { address: "https://fonts.example/a.css", rest: "screen" },
-      "a{b:c}\n",
-      { address: "local.css", rest: "" },
-      { address: "bare.css", rest: "layer(x)" },
-    ]);
-  });
-
-  it("knows a sheet that is taken in with no space before its address, as a sheet that was made small has it", () => {
-    assert.deepEqual(rewriteCss(`@import"https://fonts.example/a.css";@import'local.css'screen;a{b:c}`, keepAll), [
-      { address: "https://fonts.example/a.css", rest: "" },
-      { address: "local.css", rest: "screen" },
-      "a{b:c}\n",
-    ]);
+  it("leaves out the sheets that are taken in and the line about how the file is stored", () => {
+    assert.equal(rewriteCss(`@charset "utf-8"; @import url("https://fonts.example/a.css") screen; a{b:c} @import 'local.css'; @import url(bare.css) layer(x);`), "a{b:c}\n");
+    // Also with no space before the address, as a sheet that was made small has it
+    assert.equal(rewriteCss(`@import"https://fonts.example/a.css";@import'local.css'screen;a{b:c}`), "a{b:c}\n");
     // Not a rule that only starts with the same letters
-    assert.deepEqual(rewriteCss("@importurl(x.css);", keepAll), ["@importurl(x.css);\n"]);
+    assert.equal(rewriteCss("@importurl(x.css);"), "@importurl(x.css);\n");
   });
 });
 

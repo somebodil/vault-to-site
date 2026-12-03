@@ -2,7 +2,7 @@ import { parseExcludeRules, pathMatcher } from "../select/exclude.ts";
 import type { SiteIndex } from "../site-format.ts";
 import { el, iconButton, kept, setIcon } from "./dom.ts";
 import type { Range } from "./matcher.ts";
-import { titleOf } from "./note.ts";
+import { titleOf } from "../site-format.ts";
 import { commonKeys, openPrompt } from "./prompt.ts";
 import { excerpt, SearchRunner, toSnippet, type LineMatch, type Part, type Problem, type TextSearch } from "./text-search.ts";
 

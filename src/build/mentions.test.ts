@@ -55,14 +55,6 @@ describe("findMentions", () => {
     assert.deepEqual(findMentions([{ path: "a.md", text: "Budgets and 2026-11-245" }], keptOut), []);
   });
 
-  it("looks through each text from its start, also after a look that ended early", () => {
-    const finder = mentionFinder(["Private/Plan.md"]);
-    assert.equal(finder.names("the plan of a long text that goes on"), true);
-    assert.equal(finder.names("plan"), true);
-    finder.add("a.md", "plan");
-    assert.deepEqual(finder.found(), [{ path: "Private/Plan.md", shownIn: ["a.md"] }]);
-  });
-
   it("leaves very short names alone", () => {
     assert.deepEqual(findMentions([{ path: "a.md", text: "to do or not" }], ["to.md", "or.md"]), []);
   });
@@ -103,16 +95,5 @@ describe("mentionFinder", () => {
       { path: "Money/Budget 2026.md", shownIn: ["a.md", "b.md"] },
       { path: "Private/Hidden Plan.md", shownIn: ["a.md"] },
     ]);
-  });
-});
-
-describe("mentionFinder.names", () => {
-  it("says whether a text holds one of the names, and keeps nothing of it", () => {
-    const finder = mentionFinder(["Private/Diary 2026.md", "Private/Plan.md"]);
-    assert.equal(finder.names("Diary 2026"), true);
-    assert.equal(finder.names("the diary 2026 of mine"), true);
-    assert.equal(finder.names("Settings"), false);
-    assert.equal(finder.names("planet"), false);
-    assert.deepEqual(finder.found(), []);
   });
 });

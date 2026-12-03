@@ -26,7 +26,7 @@
 /** Rounds of PBKDF2 for a site that is built now. A site says its own, so that this can go up. */
 export const LOCK_ROUNDS = 1_000_000;
 /** The fewest letters a password may have */
-export const SHORTEST_PASSWORD = 12;
+const SHORTEST_PASSWORD = 12;
 /** The fewest rounds the script of the site takes from a site, and the most: a site cannot ask for no work, nor for work without end */
 const FEWEST_ROUNDS = 100_000;
 const MOST_ROUNDS = 20_000_000;

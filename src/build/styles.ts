@@ -1,4 +1,5 @@
-import { rewriteCss, topRuleCount, type CssChoice } from "./css.ts";
+import { rewriteCss, topRuleCount } from "./css.ts";
+import { fromBase64 } from "../lock.ts";
 import { extensionOf, hashOf } from "./ids.ts";
 
 /** The style sheet of the formulas, as one sheet for the site, and the fonts it points to */
@@ -15,9 +16,6 @@ interface CapturedStyles {
 export const EMPTY_URL = 'url("data:,")';
 /** An address in a style, in any of the three ways it is written. `url` may be in capital letters. */
 export const URL_IN_CSS = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"']*))\s*\)/gi;
-
-/** Nothing of a sheet of MathJax is left out: it holds no names of the vault */
-const KEEP_ALL: CssChoice = { drops: () => false };
 
 /**
  * Reads the style sheet that MathJax adds to the page of Obsidian when it
@@ -81,11 +79,7 @@ export async function captureMath(doc: Document): Promise<CapturedStyles> {
     });
 
   /** A sheet from the text it was written in. A sheet it takes in is left out: MathJax takes in none. */
-  const fromText = (text: string, base: string): string =>
-    rewriteCss(text, KEEP_ALL)
-      .filter((piece): piece is string => typeof piece === "string")
-      .map((piece) => withSiteAddresses(piece, base))
-      .join("");
+  const fromText = (text: string, base: string): string => withSiteAddresses(rewriteCss(text), base);
 
   /**
    * A sheet from what the browser holds of it, for a sheet whose text is not
@@ -142,7 +136,7 @@ export async function captureMath(doc: Document): Promise<CapturedStyles> {
  * `MJX-CHTML-styles`, or one with nothing but rules for its elements and its
  * fonts. Its elements are named `mjx-…`, its fonts `MJX-…`.
  */
-export function isMathSheet(sheet: CSSStyleSheet): boolean {
+function isMathSheet(sheet: CSSStyleSheet): boolean {
   const owner = sheet.ownerNode;
   if (!(owner instanceof Element) || owner.localName !== "style") {
     return false;
@@ -218,15 +212,11 @@ export function fileOfData(address: string): { name: string; bytes: ArrayBuffer 
   if (kind === undefined || !head.endsWith(";base64")) {
     return null;
   }
-  let binary: string;
+  let bytes: Uint8Array<ArrayBuffer>;
   try {
-    binary = atob(address.slice(comma + 1));
+    bytes = fromBase64(address.slice(comma + 1));
   } catch {
     return null;
-  }
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
   }
   // Named by its length and by a part of its start and its end: the same file in two rules is written once
   return { name: `res/${hashOf(String(address.length) + address.slice(comma + 1, comma + 400) + address.slice(-400))}.${kind}`, bytes: bytes.buffer };

@@ -128,6 +128,17 @@ export function parsePropertyRules(input: string): PropertyRule[] {
 /** A key or a plain value as it is compared: in lower case, and with its letters in one form, as a pattern has them */
 const fold = (value: unknown): string => String(value).trim().normalize("NFC").toLowerCase();
 
+/** The key and the value of a rule as they are compared, made once for a rule: a rule is asked of every note */
+const foldedRules = new WeakMap<PropertyRule, { key: string; value: string }>();
+const foldedOf = (rule: PropertyRule): { key: string; value: string } => {
+  let folded = foldedRules.get(rule);
+  if (folded === undefined) {
+    folded = { key: fold(rule.key), value: fold(rule.value) };
+    foldedRules.set(rule, folded);
+  }
+  return folded;
+};
+
 /**
  * The first rule the properties of a note meet, or null. Upper and lower case
  * are the same in keys and in values. A property that is a list meets a rule
@@ -141,9 +152,8 @@ export function matchingRule(properties: Record<string, unknown> | undefined, ru
   // Each key in lower case once, not again for every rule: this is asked of every note at every change in the dialog
   const entries = Object.entries(properties).map(([key, value]): [string, unknown] => [fold(key), value]);
   for (const rule of rules) {
-    const key = fold(rule.key);
+    const { key, value: wanted } = foldedOf(rule);
     const { pattern } = rule;
-    const wanted = fold(rule.value);
     /** True when an item meets the value of the rule: the same text, or text the regular expression finds something in */
     const meets = (item: unknown): boolean => (pattern === undefined ? fold(item) === wanted : pattern.test(String(item).trim().normalize("NFC")));
     for (const [folded, value] of entries) {

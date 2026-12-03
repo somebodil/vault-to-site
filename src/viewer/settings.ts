@@ -1,4 +1,4 @@
-import { el, iconButton, setIcon } from "./dom.ts";
+import { el, iconButton, onPress, setIcon } from "./dom.ts";
 import { ACTIONS, hotkeyOf, hotkeyText, isDefault, isInUse, sameHotkey, type Action, type Hotkey, type Hotkeys } from "./hotkeys.ts";
 
 export interface SettingsHost {
@@ -7,9 +7,9 @@ export interface SettingsHost {
   hotkeys(): Hotkeys;
   /** Keeps the keys of an action, or its defaults again for null */
   setHotkeys(action: Action, hotkeys: Hotkey[] | null): void;
-  /** True when a note is no wider than a line of readable length, as Obsidian has it */
   /** Forgets the password of a locked site and asks for it again: null for a site that is not locked */
   lock: (() => void) | null;
+  /** True when a note is no wider than a line of readable length, as Obsidian has it */
   readable(): boolean;
   setReadable(on: boolean): void;
 }
@@ -116,13 +116,7 @@ export function openSettings(host: SettingsHost): void {
       set(!isOn());
       show();
     };
-    box.addEventListener("click", flip);
-    box.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        flip();
-      }
-    });
+    onPress(box, flip);
     show();
     return el("div", { cls: "setting-item mod-toggle" }, [
       el("div", { cls: "setting-item-info" }, [el("div", { cls: "setting-item-name", text: name }), el("div", { cls: "setting-item-description", text: description })]),

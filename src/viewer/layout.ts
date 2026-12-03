@@ -8,7 +8,7 @@
  * settles.
  */
 
-export interface GraphNode {
+interface GraphNode {
   id: string;
   x: number;
   y: number;

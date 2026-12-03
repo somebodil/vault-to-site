@@ -5,8 +5,8 @@
  * text that was written: Chromium gives `border-top: var(--thickness) solid`
  * back as `border-top-width: ; border-top-style: ;`, declarations without a
  * value, and a browser that reads that drops them. So the sheets are taken
- * as they were written, and only cut into rules far enough to leave a rule
- * out or to take another sheet in.
+ * as they were written, and only cut into rules far enough to leave out
+ * what the site does not take.
  */
 
 /** A rule as it was written: what stands before its block and the text inside the block, or a statement that ends with `;` */
@@ -144,70 +144,34 @@ export function splitRules(text: string): CssRule[] {
   return rules;
 }
 
-/** Another sheet that a sheet takes in: `@import url("x") screen;` */
-interface CssImport {
-  address: string;
-  /** What follows the address: the kind of screen it is for, a layer, a condition */
-  rest: string;
-}
-
-/** A sheet in pieces: text, and at the places where they stood, the sheets it takes in */
-type CssPiece = string | CssImport;
-
-export interface CssChoice {
-  /** True for a rule that is left out, by what stands before its block (its selector) and by the block */
-  drops(selector: string, block: string): boolean;
-}
-
 /** Rules whose block holds rules again */
 const HOLDS_RULES = /^@(media|supports|layer|container|document|scope|starting-style)\b/i;
-/** An address in quotes may follow `@import` with no space, as a sheet that was made small has it: `@import"x.css"` */
-const IMPORT = /^@import(?:\s+url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)|\s*"([^"]*)"|\s*'([^']*)')\s*([\s\S]*)$/i;
+/** A sheet taken in. An address in quotes may follow `@import` with no space, as a sheet that was made small has it: `@import"x.css"` */
+const IMPORT = /^@import(?:\s+url\(\s*(?:"[^"]*"|'[^']*'|[^)]*?)\s*\)|\s*"[^"]*"|\s*'[^']*')/i;
 
 /**
  * The text of a sheet for the site: every rule as it was written, without
- * the rules that `choice` leaves out, and with the sheets it takes in set
- * apart, for the caller to fetch or to move to the start.
+ * the line about how the file is stored, which the site says of its own, and
+ * without the sheets it takes in, of which a sheet of MathJax has none.
  */
-export function rewriteCss(text: string, choice: CssChoice): CssPiece[] {
-  const pieces: CssPiece[] = [];
+export function rewriteCss(text: string): string {
   let css = "";
-  for (const rule of splitRules(text)) {
-    const { prelude, block } = rule;
-    if (/^@charset\b/i.test(prelude)) {
-      // Says how the file is stored. The site stores its own.
+  for (const { prelude, block } of splitRules(text)) {
+    if (/^@charset\b/i.test(prelude) || (block === null && IMPORT.test(prelude))) {
       continue;
     }
     if (block === null) {
-      const taken = IMPORT.exec(prelude);
-      if (taken === null) {
-        css += prelude + ";\n";
-        continue;
-      }
-      if (css !== "") {
-        pieces.push(css);
-        css = "";
-      }
-      pieces.push({ address: (taken[1] ?? taken[2] ?? taken[3] ?? taken[4] ?? taken[5] ?? "").trim(), rest: (taken[6] ?? "").trim() });
+      css += prelude + ";\n";
     } else if (HOLDS_RULES.test(prelude)) {
-      // What stands before the block can pick an element as a selector does: `@scope ([aria-label="Diary"])`
-      if (choice.drops(prelude, "")) {
-        continue;
-      }
-      const inner = rewriteCss(block, choice)
-        .filter((piece): piece is string => typeof piece === "string")
-        .join("");
+      const inner = rewriteCss(block);
       if (inner.trim() !== "") {
         css += `${prelude}{\n${inner}}\n`;
       }
-    } else if (prelude.startsWith("@") || !choice.drops(prelude, block)) {
+    } else {
       css += `${prelude}{${block}}\n`;
     }
   }
-  if (css !== "") {
-    pieces.push(css);
-  }
-  return pieces;
+  return css;
 }
 
 /** How many rules a sheet has at its top, as a browser counts them: without the statements it does not keep as rules */

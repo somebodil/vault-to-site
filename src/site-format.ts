@@ -10,6 +10,11 @@
  * is needed: `loadData` in viewer/dom.ts says how.
  */
 
+/** The name of a note or file, without its folder and without `.md` */
+export function titleOf(path: string): string {
+  return path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
+}
+
 /** A value of a property of a note */
 export type PropertyValue = string | number | boolean | null | PropertyValue[] | { [key: string]: PropertyValue };
 

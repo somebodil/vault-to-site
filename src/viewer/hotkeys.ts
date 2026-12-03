@@ -5,7 +5,7 @@
  */
 
 /** As Obsidian writes a hotkey: `Mod` is Cmd on a Mac and Ctrl elsewhere */
-export type Modifier = "Mod" | "Ctrl" | "Meta" | "Alt" | "Shift";
+type Modifier = "Mod" | "Ctrl" | "Meta" | "Alt" | "Shift";
 
 export interface Hotkey {
   modifiers: Modifier[];

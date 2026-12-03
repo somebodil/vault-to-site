@@ -1,6 +1,7 @@
 import { type App, Component, MarkdownRenderer, parseLinktext, type TFile } from "obsidian";
 import { noteLines, readNote } from "../lines.ts";
 import { noteAddress } from "../site-format.ts";
+import { nameOf } from "../select/ticks.ts";
 import { EMPTY_URL } from "./styles.ts";
 import { shownWords } from "./words.ts";
 
@@ -353,11 +354,11 @@ function tidyEmbeds(host: HTMLElement, file: TFile, context: RenderContext): voi
       emptyOut(embed);
     } else if (embed.classList.contains("pdf-embed")) {
       // Obsidian shows a PDF with a viewer of its own. A browser has one too.
-      embed.replaceChildren(createEl("iframe", { cls: "v2s-pdf", attr: { src: asset, title: target.slice(target.lastIndexOf("/") + 1) } }));
+      embed.replaceChildren(createEl("iframe", { cls: "v2s-pdf", attr: { src: asset, title: nameOf(target) } }));
     } else if (!embed.classList.contains("media-embed")) {
       // A canvas, a base or another file that Obsidian draws with content of its own: cards and rows
       // of other notes, whatever they are. The file is part of the site, so there is a link to it.
-      const name = target.slice(target.lastIndexOf("/") + 1);
+      const name = nameOf(target);
       embed.replaceChildren(createEl("a", { cls: "internal-link", text: name, attr: { href: asset, target: "_blank", [MADE]: "" } }));
       for (const attribute of ["src", "alt"]) {
         embed.removeAttribute(attribute);

@@ -1,4 +1,4 @@
-import { el, iconButton, iconNodes, setIcon } from "./dom.ts";
+import { el, iconButton, iconNodes, setCollapsed, setIcon } from "./dom.ts";
 
 /** A heading in the outline, with the headings under it */
 export interface OutlineItem {
@@ -50,10 +50,6 @@ export function outlineView(host: OutlineHost): { el: HTMLElement; button: HTMLE
   const list = el("div", { cls: "v2s-outline" });
   let isAllFolded = host.isAllFolded;
 
-  const fold = (item: HTMLElement, isFolded: boolean): void => {
-    item.classList.toggle("is-collapsed", isFolded);
-    item.querySelector(":scope > .tree-item-self > .collapse-icon")?.classList.toggle("is-collapsed", isFolded);
-  };
   const showAll = (): void => {
     const label = isAllFolded ? "Expand all" : "Collapse all";
     setIcon(button, icons, isAllFolded ? "chevrons-up-down" : "chevrons-down-up", label);
@@ -71,7 +67,7 @@ export function outlineView(host: OutlineHost): { el: HTMLElement; button: HTMLE
     const folding = !isAllFolded;
     for (const item of Array.from(list.querySelectorAll<HTMLElement>(".tree-item"))) {
       if (item.querySelector(":scope > .tree-item-children") !== null) {
-        fold(item, folding);
+        setCollapsed(item, folding);
       }
     }
     setAll(folding);
@@ -90,14 +86,14 @@ export function outlineView(host: OutlineHost): { el: HTMLElement; button: HTMLE
         // Folds without going to the heading
         event.stopPropagation();
         const isFolded = !item.classList.contains("is-collapsed");
-        fold(item, isFolded);
+        setCollapsed(item, isFolded);
         if (!isFolded) {
           setAll(false);
         }
       });
       self.prepend(icon);
       item.appendChild(el("div", { cls: "tree-item-children" }, heading.children.map(itemView)));
-      fold(item, isAllFolded);
+      setCollapsed(item, isAllFolded);
     }
     return item;
   };
