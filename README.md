@@ -70,7 +70,7 @@ If you sync the vault, keep it out of the sync: with git, add `vault-to-site.zip
 
 ## Building by a program
 
-A program has nobody to look at a dialog: [owr](https://github.com/somebodil/owr) starts Obsidian without its window, on a build server after a push or from a script, and runs the command **Build a site** there. No dialog opens then, and the site is built at once. Install the runner with `npm install -g @somebodil/owr` (Node.js 22.18 or later, on Linux or macOS).
+A program has nobody to look at a dialog: [owr](https://github.com/somebodil/ow-cli) starts Obsidian without its window, on a build server after a push or from a script, and runs the command **Build a site** there. No dialog opens then, and the site is built at once. Install the runner with `npm install -g ow-cli` (Node.js 22.18 or later, on Linux or macOS).
 
 ```sh
 owr --vault notes --plugin somebodil/vault-to-site --command vault-to-site:build
