@@ -279,7 +279,10 @@ function start(index: SiteIndex): void {
   /** True while the address is changing to lines the reader chose by their numbers */
   let picked = false;
 
-  // ---- What the reader sets, kept by the browser: the keys ----
+  // ---- What the reader sets, kept by the browser: how wide a note is, and the keys ----
+  // A note is as wide as the window lets it be until the reader limits it, whatever Obsidian had
+  let isReadable = kept.get("readable") === "1";
+  scroller.classList.toggle("is-readable-line-width", isReadable);
   let hotkeys = readHotkeys(kept.get("hotkeys"), isMac);
   const settingsHost = {
     icons,
@@ -288,6 +291,13 @@ function start(index: SiteIndex): void {
     setHotkeys(action: Action, keys: Hotkey[] | null) {
       hotkeys = { ...hotkeys, [action]: keys ?? defaultsOf(action, isMac) };
       kept.set("hotkeys", writeHotkeys(hotkeys, isMac));
+    },
+    readable: () => isReadable,
+    setReadable(on: boolean) {
+      isReadable = on;
+      kept.set("readable", on ? "1" : "0");
+      // The numbers of the lines follow the note, which changes its width
+      scroller.classList.toggle("is-readable-line-width", on);
     },
   };
   const titleParent = el("div", { cls: "view-header-title-parent" });

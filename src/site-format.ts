@@ -59,7 +59,7 @@ export interface SiteIndex {
   theme: "dark" | "light";
   /** True when Obsidian shows the name of a note above its text */
   inlineTitle: boolean;
-  /** The classes the reading view of Obsidian had by its settings, as the one for a line of readable length */
+  /** The classes the reading view of Obsidian had by its settings, as the ones that let headings and lists fold */
   viewClass: string;
   /** The inline style of the body of Obsidian: the size of the text, the accent color */
   bodyStyle: string;

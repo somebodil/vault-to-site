@@ -366,11 +366,7 @@ async function build(
   }
 }
 
-/**
- * How wide the part of Obsidian is that shows the notes. With a line of
- * readable length, a note is narrower than this by the setting; without it,
- * a note is as wide as this.
- */
+/** How wide the part of Obsidian is that shows the notes: a note is drawn as wide as this, as it is on the site to begin with */
 function noteWidth(app: App, doc: Document): number {
   const main = (app.workspace.rootSplit as unknown as { containerEl?: HTMLElement }).containerEl;
   const width = main?.clientWidth ?? 0;
@@ -410,14 +406,15 @@ function iconOfKind(app: App, kind: string): string {
 
 /**
  * The classes the reading view of Obsidian has by what is set under Editor in
- * its settings. The site gives them to its own view, so that a note is as
- * wide there, and folds there, as it does in Obsidian.
+ * its settings. The site gives them to its own view, so that a note folds
+ * there as it does in Obsidian. How wide a note is, the reader of the site
+ * sets: a note is drawn at the whole width, and the site limits it to a line
+ * of readable length only when the reader asks for it.
  */
 function viewClasses(app: App): string {
   const config = (key: string): unknown => (app.vault as unknown as { getConfig?: (key: string) => unknown }).getConfig?.(key);
   // Each of these is on until it is turned off
   const classes = [
-    config("readableLineLength") !== false ? "is-readable-line-width" : "",
     config("foldHeading") !== false ? "allow-fold-headings" : "",
     config("foldIndent") !== false ? "allow-fold-lists" : "",
     config("showIndentGuide") !== false ? "show-indentation-guide" : "",

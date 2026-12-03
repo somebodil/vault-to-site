@@ -7,12 +7,15 @@ export interface SettingsHost {
   hotkeys(): Hotkeys;
   /** Keeps the keys of an action, or its defaults again for null */
   setHotkeys(action: Action, hotkeys: Hotkey[] | null): void;
+  /** True when a note is no wider than a line of readable length, as Obsidian has it */
+  readable(): boolean;
+  setReadable(on: boolean): void;
 }
 
 /**
  * The settings of the reader, in a dialog with the classes of the settings
- * of Obsidian: the keys that start what the site does. The browser keeps
- * them, for this reader only.
+ * of Obsidian: how wide a note is, and the keys that start what the site
+ * does. The browser keeps them, for this reader only.
  */
 export function openSettings(host: SettingsHost): void {
   const { icons, isMac } = host;
@@ -100,6 +103,31 @@ export function openSettings(host: SettingsHost): void {
     window.addEventListener("pointerdown", onPointer, true);
   };
 
+  /** A switch, as Obsidian draws one */
+  const toggle = (name: string, description: string, isOn: () => boolean, set: (on: boolean) => void): HTMLElement => {
+    const box = el("div", { cls: "checkbox-container", attr: { role: "switch", tabindex: "0", "aria-label": name } });
+    const show = (): void => {
+      box.classList.toggle("is-enabled", isOn());
+      box.setAttribute("aria-checked", String(isOn()));
+    };
+    const flip = (): void => {
+      set(!isOn());
+      show();
+    };
+    box.addEventListener("click", flip);
+    box.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        flip();
+      }
+    });
+    show();
+    return el("div", { cls: "setting-item mod-toggle" }, [
+      el("div", { cls: "setting-item-info" }, [el("div", { cls: "setting-item-name", text: name }), el("div", { cls: "setting-item-description", text: description })]),
+      el("div", { cls: "setting-item-control" }, [box]),
+    ]);
+  };
+
   const heading = (name: string): HTMLElement => el("div", { cls: "setting-item setting-item-heading" }, [el("div", { cls: "setting-item-info" }, [el("div", { cls: "setting-item-name", text: name })])]);
 
   const close = (): void => {
@@ -121,6 +149,13 @@ export function openSettings(host: SettingsHost): void {
       closeButton,
       el("div", { cls: "modal-title", text: "Settings" }),
       el("div", { cls: "modal-content vertical-tab-content" }, [
+        heading("Display"),
+        toggle(
+          "Readable line length",
+          "Limit the width of a note, as the setting of Obsidian does. Off, a note is as wide as the window lets it be.",
+          () => host.readable(),
+          (on) => host.setReadable(on),
+        ),
         heading("Hotkeys"),
         ...(Object.keys(ACTIONS) as Action[]).map(hotkeyRow),
       ]),
