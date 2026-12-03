@@ -17,4 +17,12 @@ describe("siteReadme", () => {
     assert.match(siteReadme("Notes", "ja"), /TO READ IT/);
     assert.match(siteReadme("Notes", ""), /TO READ IT/);
   });
+
+  it("says of a locked site that it is locked, and not the name of the vault", () => {
+    const text = siteReadme("", "en", true);
+    assert.match(text, /locked with a password/);
+    assert.match(text, /give the password/);
+    assert.doesNotMatch(text, /everyone who has the address can read/);
+    assert.match(siteReadme("", "ko", true), /암호로 잠겨 있습니다/);
+  });
 });

@@ -4,7 +4,7 @@
  * Node.js.
  */
 import type { ExtraFile } from "../select/extra.ts";
-import { fileAddress, type FileEntry } from "../site-format.ts";
+import { fileAddress, type FileEntry, LOCKED_FILES } from "../site-format.ts";
 import { assignIds, extensionOf } from "./ids.ts";
 
 /**
@@ -12,7 +12,7 @@ import { assignIds, extensionOf } from "./ids.ts";
  * vault starts with a slash, so this is never the name of a note or of a
  * file that a note uses, also when the path in the site is the same.
  */
-const OWN_PATH = "/";
+export const OWN_PATH = "/";
 
 interface SiteFiles {
   /** The id of each note and of each file the notes use, by its path in the vault */
@@ -37,9 +37,17 @@ interface SiteFiles {
  *
  * @param notes the paths of the notes of the site
  * @param files the paths of the files the notes use
+ * In a locked site no file lies at a path of its own, where everyone could
+ * read it: each is a document of the data, locked, under a name made with a
+ * key. The list still shows it at its path.
+ *
  * @param extra the files at a path of their own, in the order of their paths in the site
+ * @param hash for a locked site: what makes the name of a file from its path, or from `OWN_PATH` and its path in the site
  */
-export function layOutFiles(notes: readonly string[], files: readonly string[], extra: readonly ExtraFile[]): SiteFiles {
+export function layOutFiles(notes: readonly string[], files: readonly string[], extra: readonly ExtraFile[], hash?: (path: string) => string): SiteFiles {
+  if (hash !== undefined) {
+    return layOutLocked(notes, files, extra, hash);
+  }
   const used = new Set(files);
   const ownPath = new Map<string, string>();
   for (const file of extra) {
@@ -69,6 +77,38 @@ export function layOutFiles(notes: readonly string[], files: readonly string[], 
   }
   for (const file of alone) {
     entries[idOf(OWN_PATH + file.to)] = { p: file.to, a: file.to };
+    ids.delete(OWN_PATH + file.to);
+  }
+  return { ids, addresses, copies, entries };
+}
+
+function layOutLocked(notes: readonly string[], files: readonly string[], extra: readonly ExtraFile[], hash: (path: string) => string): SiteFiles {
+  const used = new Set(files);
+  /** The path the list shows a file at that the notes use and that has a path of its own: the first of them */
+  const shownAt = new Map<string, string>();
+  for (const file of extra) {
+    if (used.has(file.from) && !shownAt.has(file.from)) {
+      shownAt.set(file.from, file.to);
+    }
+  }
+  const alone = extra.filter((file) => shownAt.get(file.from) !== file.to);
+  const ids = assignIds([...notes, ...files, ...alone.map((file) => OWN_PATH + file.to)], hash);
+  const idOf = (key: string): string => ids.get(key) ?? "";
+  const placeOf = (id: string): string => `${LOCKED_FILES}${id}.html`;
+
+  const addresses = new Map<string, string>();
+  const copies: [string, string][] = [];
+  const entries: Record<string, FileEntry> = {};
+  for (const path of files) {
+    const place = placeOf(idOf(path));
+    addresses.set(path, place);
+    copies.push([path, place]);
+    entries[idOf(path)] = { p: shownAt.get(path) ?? path, a: place };
+  }
+  for (const file of alone) {
+    const id = idOf(OWN_PATH + file.to);
+    copies.push([file.from, placeOf(id)]);
+    entries[id] = { p: file.to, a: placeOf(id) };
     ids.delete(OWN_PATH + file.to);
   }
   return { ids, addresses, copies, entries };

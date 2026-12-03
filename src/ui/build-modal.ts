@@ -1,3 +1,4 @@
+import { newSalt, passwordProblem } from "../lock.ts";
 import { type App, Modal, normalizePath, Platform, Setting, type TextAreaComponent, type TextComponent } from "obsidian";
 import { planSite, readVault } from "../build/plan.ts";
 import { BuildStopped, buildSite } from "../build/site.ts";
@@ -306,6 +307,32 @@ export class BuildModal extends Modal {
                 settings.format = value === "folder" ? "folder" : "zip";
               });
               drawPlace();
+
+    const lockRow = new Setting(contentEl).setName("Lock with a password");
+    const sayLock = (): void => {
+      const problem = this.settings.password === "" ? null : passwordProblem(this.settings.password);
+      lockRow.setDesc(
+        problem ??
+          "Empty for a site that everyone can read. With a password, every note, picture and file of the site is locked (AES-256), and the site asks for the password before it shows anything. It cannot be opened without the password: there is no other way in. The password is kept in the settings of this plugin, as it is typed.",
+      );
+      lockRow.descEl.toggleClass("mod-warning", problem !== null);
+    };
+    lockRow.addText((text) => {
+      text.inputEl.type = "password";
+      text.inputEl.autocomplete = "new-password";
+      text.setPlaceholder("No password").setValue(this.settings.password);
+      text.onChange((value) => {
+        this.change((settings) => {
+          settings.password = value;
+          // The salt is made once and stays: with it, a file that has not changed is the same locked file in the next build
+          if (value !== "" && settings.salt === "") {
+            settings.salt = newSalt();
+          }
+        });
+        sayLock();
+      });
+    });
+    sayLock();
               readFiles();
             });
         })

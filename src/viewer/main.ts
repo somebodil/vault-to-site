@@ -1,4 +1,5 @@
 import { noteLines } from "../lines.ts";
+import type { LockKeys } from "../lock.ts";
 import { fileAddress, lineAddress, readNoteAddress, type NotePage, type NotePlace, type SearchPart, type SiteGlobal, type SiteIndex } from "../site-format.ts";
 import { el, iconButton, kept, loadData, setIcon } from "./dom.ts";
 import { missingParts, type Haystack } from "./find.ts";
@@ -9,6 +10,7 @@ import { graphView } from "./graph.ts";
 import { dressEmbeds, dressLists, dressPdfs } from "./dress.ts";
 import { ACTIONS, defaultsOf, hotkeyOf, isTyped, readHotkeys, sameHotkey, writeHotkeys, type Action, type Hotkey } from "./hotkeys.ts";
 import { lineView } from "./line-view.ts";
+import { lockAgain, lockedData, lockedFiles, openLocked, type LockedFiles } from "./lock.ts";
 import { outlineView } from "./outline.ts";
 import { copyText, fileView, findHeading, noteBlocks, noteNodes, noteOfAddress, propertiesView, sameAddress, titleOf } from "./note.ts";
 import { watchPreviews } from "./preview.ts";
@@ -46,7 +48,23 @@ const failedParts = new Set<number>();
 const PARTS_AT_A_TIME = 6;
 
 // The list of what there is comes with the page itself (index.html loads it as a script): the site starts with it
-(window as unknown as { __site: SiteGlobal }).__site = { index: start };
+(window as unknown as { __site: SiteGlobal }).__site = {
+  index: (index) => start(index, null),
+  // A locked site: its list is opened with the password first (lock.ts)
+  locked: (site) =>
+    openLocked(site, (index, keys) => {
+      opener = keys;
+      start(index, lockedFiles(keys, index));
+    }),
+};
+
+/** The keys of a locked site, once it is opened: null for a site that everyone can read */
+let opener: LockKeys | null = null;
+
+/** What a document of the data holds: opened first, in a locked site */
+async function siteData(path: string): Promise<unknown> {
+  return opener === null ? loadData(path) : (JSON.parse(await lockedData(opener, path)) as unknown);
+}
 
 function keepPage(id: string, page: NotePage): void {
   pages.delete(id);
@@ -82,7 +100,7 @@ async function loadNote(id: string): Promise<NotePage | null> {
   if (!pages.has(id)) {
     let request = loading.get(id);
     if (request === undefined) {
-      request = loadData(`data/n/${id}.html`).then(
+      request = siteData(`data/n/${id}.html`).then(
         (data) => {
           if (isPage(data)) {
             keepPage(id, data);
@@ -103,7 +121,20 @@ async function loadNote(id: string): Promise<NotePage | null> {
   return page ?? null;
 }
 
-function start(index: SiteIndex): void {
+/** @param locked the files of a locked site, which are opened before they are shown, or null */
+function start(index: SiteIndex, locked: LockedFiles | null): void {
+  /** Takes the addresses of locked files from a note that was read, before the browser asks for them */
+  const takeLocked =
+    locked === null
+      ? undefined
+      : (root: ParentNode): void => {
+          locked.take(root, (element) => {
+            // The link that opens a PDF is made of the address of its frame
+            if (element.classList.contains("v2s-pdf") && element.parentNode !== null) {
+              dressPdfs(element.parentNode);
+            }
+          });
+        };
   const icons = index.icons;
   const body = document.body;
   body.setAttribute("style", index.bodyStyle);
@@ -196,7 +227,7 @@ function start(index: SiteIndex): void {
         if (part === undefined) {
           return Promise.resolve();
         }
-        return loadData(`data/s/${String(part)}.html`)
+        return siteData(`data/s/${String(part)}.html`)
           .then(
             (data) => keepSearchPart(part, data),
             () => undefined,
@@ -295,6 +326,7 @@ function start(index: SiteIndex): void {
       hotkeys = { ...hotkeys, [action]: keys ?? defaultsOf(action, isMac) };
       kept.set("hotkeys", writeHotkeys(hotkeys, isMac));
     },
+    lock: locked === null ? null : lockAgain,
     readable: () => isReadable,
     setReadable(on: boolean) {
       isReadable = on;
@@ -608,7 +640,12 @@ function start(index: SiteIndex): void {
     }
     if (note === undefined && file !== undefined) {
       putName();
-      parts.push(fileView(fileAddress(file.a), path));
+      // A locked file is opened first: what shows it gets an address of this page
+      const address = locked === null ? fileAddress(file.a) : await locked.url(file.a).catch(() => "");
+      if (turn !== drawing) {
+        return false;
+      }
+      parts.push(fileView(address, path));
     } else {
       const page = await loadNote(id);
       if (turn !== drawing) {
@@ -630,7 +667,7 @@ function start(index: SiteIndex): void {
       if (page.props.length > 0) {
         header.appendChild(propertiesView(page.props, icons));
       }
-      const nodes = noteNodes(page.html, false);
+      const nodes = noteNodes(page.html, false, takeLocked);
       // Counted before the site adds what is not of the note, as the button that opens a PDF
       noteLinesOf = noteLines(nodes);
       parts.push(...noteBlocks(nodes));
@@ -766,6 +803,7 @@ function start(index: SiteIndex): void {
     isNote: (id) => index.notes[id] !== undefined,
     load: loadNote,
     dress: (view) => dress(view, false),
+    prepare: takeLocked,
   });
 
   // Where a note is scrolled to is kept with its place in the history of the browser

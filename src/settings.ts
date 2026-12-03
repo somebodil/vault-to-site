@@ -35,6 +35,14 @@ export interface Settings {
   zip: string;
   /** The folder a site is written to, from the root of the vault */
   folder: string;
+  /** The password a site is locked with (lock.ts). Empty for a site that everyone can read. */
+  password: string;
+  /**
+   * The salt of the locked site, as base64. Made by the first build that
+   * locks, and kept: with the same password and the same salt, a file that
+   * has not changed is the same locked file in the next build.
+   */
+  salt: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -49,6 +57,8 @@ export const DEFAULT_SETTINGS: Settings = {
   zip: "vault-to-site.zip",
   // Obsidian does not show a folder whose name starts with a dot, so the pictures of the site do not turn up among those of the vault
   folder: ".vault-to-site",
+  password: "",
+  salt: "",
 };
 
 /**
@@ -101,7 +111,7 @@ function samePaths(one: readonly string[], other: readonly string[]): boolean {
   return one.length === other.length && one.every((path, at) => path === other[at]);
 }
 
-const GIVEN_TEXTS: readonly string[] = ["exclude", "include", "properties", "only", "extra"];
+const GIVEN_TEXTS: readonly string[] = ["exclude", "include", "properties", "only", "extra", "password", "salt"];
 const GIVEN_PATHS: readonly string[] = ["zip", "folder"];
 
 /**
@@ -142,7 +152,7 @@ export function givenProblems(given: Record<string, unknown>): string[] {
         problems.push('"format" has to be "zip" or "folder".');
       }
     } else {
-      problems.push(`"${key}" is not a setting: a run takes ticks, exclude, include, properties, only, extra, format, zip and folder.`);
+      problems.push(`"${key}" is not a setting: a run takes ticks, exclude, include, properties, only, extra, format, zip, folder, password and salt.`);
     }
   }
   return problems;
@@ -202,5 +212,7 @@ export function readSettings(saved: unknown): Settings {
     format: data.format === "folder" ? "folder" : "zip",
     zip: path("zip"),
     folder: path("folder"),
+    password: typeof data.password === "string" ? data.password : "",
+    salt: typeof data.salt === "string" ? data.salt.trim() : "",
   };
 }

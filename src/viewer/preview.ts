@@ -8,6 +8,8 @@ export interface PreviewHost {
   load(id: string): Promise<NotePage | null>;
   /** Gives the note in the preview what the page gives a note after it is drawn */
   dress(view: HTMLElement): void;
+  /** For a locked site: see `noteNodes` */
+  prepare?: (root: ParentNode) => void;
 }
 
 /** How long the pointer rests on a link before its note is shown, as in Obsidian */
@@ -45,7 +47,7 @@ export function watchPreviews(root: HTMLElement, host: PreviewHost): void {
     popover?.remove();
     const view = el("div", { cls: "markdown-preview-view markdown-rendered" });
     // The window shows a part of the note: its pictures are fetched as they come into sight
-    view.append(...noteBlocks(noteNodes(page.html, true)));
+    view.append(...noteBlocks(noteNodes(page.html, true, host.prepare)));
     host.dress(view);
     const mine = el("div", { cls: "popover hover-popover v2s-popover" }, [
       el("div", { cls: "markdown-embed is-loaded" }, [el("div", { cls: "markdown-embed-content" }, [view])]),

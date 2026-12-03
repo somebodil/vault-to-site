@@ -91,9 +91,33 @@ export interface NotePage {
  */
 export type SearchPart = [id: string, text: string, lines: number][];
 
+/**
+ * What `data/index.js` holds of a site that is locked with a password
+ * (lock.ts). Nothing of the vault is in it: not its name, and no path.
+ */
+export interface LockedSite {
+  v: 1;
+  /** The salt of the site, as base64 */
+  salt: string;
+  /** Rounds of PBKDF2 that make the key of the password */
+  rounds: number;
+  /** The look Obsidian had: the page that asks for the password has it */
+  theme: "dark" | "light";
+  /** The list of what there is (`SiteIndex`) as JSON, locked, as base64 */
+  index: string;
+}
+
+/** The path the list of a locked site is locked with */
+export const LOCKED_INDEX = "data/index.js";
+/** Where a locked site has the style sheets of Obsidian: a document of the data, as they name notes in the rules of a snippet */
+export const LOCKED_STYLES = "data/c/0.html";
+/** The folder a locked site has its pictures and other files in, each a document of the data */
+export const LOCKED_FILES = "data/a/";
+
 /** What the script of the list of what there is, `data/index.js`, calls */
 export interface SiteGlobal {
   index(index: SiteIndex): void;
+  locked(site: LockedSite): void;
 }
 
 /**
@@ -101,8 +125,11 @@ export interface SiteGlobal {
  * it to the page of the site with the script `app/frame.js`. It lies two
  * folders down from the top of the site, in `data/n` or in `data/s`. A search
  * engine is asked to leave it out: it is a part of a page, not one to show.
+ *
+ * In a locked site it holds text: what it would hold, or a file, locked and
+ * written as base64.
  */
-export function dataDocument(data: NotePage | SearchPart): string {
+export function dataDocument(data: NotePage | SearchPart | string): string {
   // Every `<` written as an escape, which JSON reads as the same sign: nothing in it can end the element it is in, as `</script>` would
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
   return `<!doctype html>
@@ -176,4 +203,5 @@ export const ICON_NAMES = [
   "ban",
   "chevrons-down-up",
   "chevrons-up-down",
+  "lock",
 ] as const;

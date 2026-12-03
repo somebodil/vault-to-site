@@ -76,9 +76,11 @@ export function noteBlocks(nodes: readonly Node[]): HTMLElement[] {
  * The nodes of a note, read back as it was written (`readNote`), for this page.
  *
  * @param isLazy pictures and frames are fetched when they come into sight, not at once: for a small window on a note, which shows a part of it
+ * @param prepare given the note while it is still in the document it was read into, where nothing is fetched yet: a locked site takes the addresses of its files out there
  */
-export function noteNodes(xml: string, isLazy: boolean): Node[] {
+export function noteNodes(xml: string, isLazy: boolean, prepare?: (root: ParentNode) => void): Node[] {
   const root = readNote(xml);
+  prepare?.(root);
   if (isLazy) {
     // Said while the note is still in the document it was read into, where nothing is fetched yet
     for (const media of Array.from(root.querySelectorAll("img, iframe"))) {

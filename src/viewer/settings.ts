@@ -8,6 +8,8 @@ export interface SettingsHost {
   /** Keeps the keys of an action, or its defaults again for null */
   setHotkeys(action: Action, hotkeys: Hotkey[] | null): void;
   /** True when a note is no wider than a line of readable length, as Obsidian has it */
+  /** Forgets the password of a locked site and asks for it again: null for a site that is not locked */
+  lock: (() => void) | null;
   readable(): boolean;
   setReadable(on: boolean): void;
 }
@@ -128,6 +130,18 @@ export function openSettings(host: SettingsHost): void {
     ]);
   };
 
+  const lockRow = (lock: () => void): HTMLElement => {
+    const button = el("button", { text: "Lock" });
+    button.addEventListener("click", lock);
+    return el("div", { cls: "setting-item" }, [
+      el("div", { cls: "setting-item-info" }, [
+        el("div", { cls: "setting-item-name", text: "Lock this site" }),
+        el("div", { cls: "setting-item-description", text: "Forget the password on this device. The site asks for it again." }),
+      ]),
+      el("div", { cls: "setting-item-control" }, [button]),
+    ]);
+  };
+
   const heading = (name: string): HTMLElement => el("div", { cls: "setting-item setting-item-heading" }, [el("div", { cls: "setting-item-info" }, [el("div", { cls: "setting-item-name", text: name })])]);
 
   const close = (): void => {
@@ -156,6 +170,7 @@ export function openSettings(host: SettingsHost): void {
           () => host.readable(),
           (on) => host.setReadable(on),
         ),
+        ...(host.lock === null ? [] : [heading("Lock"), lockRow(host.lock)]),
         heading("Hotkeys"),
         ...(Object.keys(ACTIONS) as Action[]).map(hotkeyRow),
       ]),

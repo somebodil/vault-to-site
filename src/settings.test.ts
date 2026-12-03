@@ -54,7 +54,7 @@ describe("givenProblems", () => {
 
   it("names a key that is not a setting", () => {
     assert.deepEqual(givenProblems({ exlude: "^Private/", ticks: { on: [""] } }), [
-      '"exlude" is not a setting: a run takes ticks, exclude, include, properties, only, extra, format, zip and folder.',
+      '"exlude" is not a setting: a run takes ticks, exclude, include, properties, only, extra, format, zip, folder, password and salt.',
     ]);
     assert.deepEqual(givenProblems({ ticks: { on: [""], of: ["Private"] } }), ['"ticks.of" is not a setting: "ticks" has the lists "on" and "off".']);
   });
@@ -179,5 +179,19 @@ describe("givenTicks", () => {
   it("names a path that is no folder and no file of the vault, as it was written", () => {
     const read = givenTicks({ on: ["Note"], off: ["Privat/", "Private"] }, normal, has);
     assert.deepEqual(read.problems, ['"ticks.on" names "Note", which is not a folder or file of the vault.', '"ticks.off" names "Privat/", which is not a folder or file of the vault.']);
+  });
+});
+
+describe("the password of a site", () => {
+  it("is empty to begin with, and read as it was typed", () => {
+    assert.equal(DEFAULT_SETTINGS.password, "");
+    assert.equal(readSettings({ password: " a b ", salt: " c2FsdA== " }).password, " a b ");
+    assert.equal(readSettings({ password: " a b ", salt: " c2FsdA== " }).salt, "c2FsdA==");
+    assert.equal(readSettings({ password: 5 }).password, "");
+  });
+
+  it("is a setting a run can give, as text", () => {
+    assert.deepEqual(givenProblems({ password: "correct horse battery", salt: "c2FsdA==" }), []);
+    assert.deepEqual(givenProblems({ password: 5 }), ['"password" has to be text, as it is typed in the dialog.']);
   });
 });

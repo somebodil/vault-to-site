@@ -115,6 +115,9 @@ async function unattended(app: App, saved: Settings, version: string, runner: Ru
   for (const file of choice.extra) {
     runner.log(`"${file.from}" goes in as "${file.to}".`);
   }
+  if (settings.password !== "" && settings.salt === "") {
+    runner.log('The site is locked with a new salt: every file of it differs from the build before. Give the "salt" this run gives back to have what has not changed stay the same.');
+  }
   let said = 0;
   const result = await buildSite(
     app,
@@ -150,5 +153,7 @@ async function unattended(app: App, saved: Settings, version: string, runner: Ru
     cutLinks: choice.cut.length,
     unfinished: result.unfinished,
     mentions: result.mentions,
+    locked: result.salt !== null,
+    ...(result.salt === null ? {} : { salt: result.salt }),
   };
 }

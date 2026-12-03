@@ -727,3 +727,75 @@ video.v2s-left-out {
     --v2s-slide: 0s;
   }
 }
+
+/* ---- The page of a locked site, before it is opened (lock.ts). The style sheets of Obsidian are locked as well, so it has colors of its own. ---- */
+
+.v2s-lock-page {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+  background: #ffffff;
+  color: #222222;
+}
+
+.v2s-lock-page.theme-dark {
+  background: #1e1e1e;
+  color: #dadada;
+}
+
+.v2s-lock {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.v2s-lock-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 320px;
+}
+
+.v2s-lock-title {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.v2s-lock-text,
+.v2s-lock-remember,
+.v2s-lock-said {
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+.v2s-lock-said {
+  min-height: 1.4em;
+}
+
+.v2s-lock-input,
+.v2s-lock-button {
+  font: inherit;
+  /* 16px or more: Safari on a phone zooms into a smaller field */
+  font-size: 16px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  background: transparent;
+  color: inherit;
+}
+
+.v2s-lock-button {
+  cursor: pointer;
+  background: #7c5cdb;
+  border-color: #7c5cdb;
+  color: #ffffff;
+}
+
+.v2s-lock-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

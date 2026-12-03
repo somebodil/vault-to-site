@@ -19,14 +19,18 @@ export function hashOf(text: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
-/** One name for each path. Two paths with the same hash get different names. */
-export function assignIds(paths: readonly string[]): Map<string, string> {
+/**
+ * One name for each path. Two paths with the same hash get different names.
+ *
+ * @param hash what makes a name of a path. A locked site makes it with a key (`keyedName` in lock.ts).
+ */
+export function assignIds(paths: readonly string[], hash: (path: string) => string = hashOf): Map<string, string> {
   const ids = new Map<string, string>();
   const taken = new Set<string>();
   for (const path of [...paths].sort()) {
-    let id = hashOf(path);
+    let id = hash(path);
     for (let n = 2; taken.has(id); n++) {
-      id = hashOf(path) + "-" + String(n);
+      id = hash(path) + "-" + String(n);
     }
     taken.add(id);
     ids.set(path, id);

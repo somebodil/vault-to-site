@@ -67,3 +67,30 @@ describe("fileAddress", () => {
     assert.equal(fileAddress("이력서/My CV #1 100%.pdf"), "%EC%9D%B4%EB%A0%A5%EC%84%9C/My%20CV%20%231%20100%25.pdf");
   });
 });
+
+describe("layOutFiles of a locked site", () => {
+  const hash = (path: string): string => "k" + String(path.length);
+
+  it("puts every file into the data, under a name made with the key, and none at a path of its own", () => {
+    const extra = [
+      { from: "Papers/Resume.pdf", to: "Resume.pdf" },
+      { from: "Papers/Other.pdf", to: "docs/Other.pdf" },
+    ];
+    const layout = layOutFiles(["Note.md"], ["Pictures/a.png", "Papers/Resume.pdf"], extra, hash);
+    assert.equal(layout.ids.get("Note.md"), "k7");
+    assert.equal(layout.addresses.get("Pictures/a.png"), "data/a/k14.html");
+    assert.equal(layout.addresses.get("Papers/Resume.pdf"), "data/a/k17.html");
+    assert.deepEqual(layout.copies, [
+      ["Pictures/a.png", "data/a/k14.html"],
+      ["Papers/Resume.pdf", "data/a/k17.html"],
+      ["Papers/Other.pdf", "data/a/k15.html"],
+    ]);
+    // The list shows a file at its path of its own, as in a site that is not locked
+    assert.deepEqual(layout.entries, {
+      k14: { p: "Pictures/a.png", a: "data/a/k14.html" },
+      k17: { p: "Resume.pdf", a: "data/a/k17.html" },
+      k15: { p: "docs/Other.pdf", a: "data/a/k15.html" },
+    });
+    assert.deepEqual([...layout.ids.keys()].sort(), ["Note.md", "Papers/Resume.pdf", "Pictures/a.png"]);
+  });
+});

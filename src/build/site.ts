@@ -1,9 +1,13 @@
 import { type App, getIcon, normalizePath, parseLinktext, Platform, TFile } from "obsidian";
 import { signatureOf } from "../select/choose.ts";
+import { canLock, isSalt, keyedName, lock, LOCK_ROUNDS, lockKeys, lockText, masterKey, newSalt, passwordProblem, toBase64 } from "../lock.ts";
 import { placeOf, type Settings } from "../settings.ts";
 import {
   dataDocument,
   ICON_NAMES,
+  LOCKED_INDEX,
+  LOCKED_STYLES,
+  type LockedSite,
   type NoteEntry,
   noteAddress,
   type NotePage,
@@ -12,7 +16,7 @@ import {
   type SearchPart,
   type SiteIndex,
 } from "../site-format.ts";
-import { layOutFiles } from "./files.ts";
+import { layOutFiles, OWN_PATH } from "./files.ts";
 import { mentionFinder, type Mention } from "./mentions.ts";
 import { FolderOutput, isSiteArchive, MARKER, markerText, type SiteOutput, ZipOutput } from "./output.ts";
 import { planSite } from "./plan.ts";
@@ -43,6 +47,8 @@ interface BuildResult {
   unfinished: string[];
   /** Notes that a rule is meant for and whose name shows on a page of the site */
   mentions: Mention[];
+  /** The salt of a locked site, and null for a site that everyone can read. No secret: the site says it. */
+  salt: string | null;
 }
 
 /** Thrown when the build was stopped from outside */
@@ -131,21 +137,53 @@ async function build(
   if (settings.format === "zip" && choice.notes.length + choice.files.length > MOST_FILES_IN_ZIP) {
     throw new Error("The site has too many files for one zip archive. Build it as a folder.");
   }
-  const layout = layOutFiles(choice.notes, choice.files, choice.extra);
+  // A site with a password is locked: every note and file of it, and the list of them (lock.ts)
+  let locks: { keys: Awaited<ReturnType<typeof lockKeys>>; salt: string } | null = null;
+  let keyed: ((path: string) => string) | undefined;
+  if (settings.password !== "") {
+    const problem = passwordProblem(settings.password);
+    if (problem !== null) {
+      throw new Error(problem);
+    }
+    if (!canLock()) {
+      throw new Error("This device has nothing to lock a site with. Build without a password, or on another device.");
+    }
+    if (settings.salt !== "" && !isSalt(settings.salt)) {
+      throw new Error('The salt of the lock cannot be read: it is 16 bytes or more, written as base64. Leave "salt" empty to have a new one made.');
+    }
+    const salt = settings.salt !== "" ? settings.salt : newSalt();
+    const keys = await lockKeys(await masterKey(settings.password, salt, LOCK_ROUNDS));
+    locks = { keys, salt };
+    // The names of the files are made of their paths with a key: the names of a site that is not locked can be
+    // made by anyone, who would so learn whether a path they think of is in the site
+    const names = new Map<string, string>();
+    for (const path of [...choice.notes, ...choice.files, ...choice.extra.map((file) => OWN_PATH + file.to)]) {
+      names.set(path, await keyedName(keys, path));
+    }
+    keyed = (path) => names.get(path) ?? "";
+  }
+  const sealed = locks;
+  const layout = layOutFiles(choice.notes, choice.files, choice.extra, keyed);
   const idOf = (path: string): string => layout.ids.get(path) ?? "";
 
   const noteIds = new Map(choice.notes.map((path) => [path, idOf(path)]));
   const assets = layout.addresses;
 
   const place = placeOf(settings, normalizePath);
-  const extraPaths = choice.extra.map((file) => file.to);
+  // A locked site has no file at a path of its own: there, everyone could read it
+  const ownFiles = sealed === null ? choice.extra : [];
+  const extraPaths = ownFiles.map((file) => file.to);
   // An archive at the place may give way when a build of this plugin wrote it, which is known by what the
   // archive holds. Any other file there is somebody's, and is refused.
   const isOwnArchive = settings.format === "zip" && (await isSiteArchive(app.vault.adapter, place));
   const output: SiteOutput = settings.format === "zip" ? new ZipOutput(app.vault.adapter, place, isOwnArchive) : new FolderOutput(app.vault.adapter, place, extraPaths);
   await output.prepare();
+  /** Writes a document of the data: locked, in a locked site */
+  const writeData = async (path: string, data: NotePage | SearchPart): Promise<void> => {
+    await output.text(path, dataDocument(sealed === null ? data : await lockText(sealed.keys, path, JSON.stringify(data))));
+  };
 
-  const total = choice.notes.length + layout.copies.length + choice.extra.length + 1;
+  const total = choice.notes.length + layout.copies.length + ownFiles.length + 1;
   let done = 0;
   const check = (): void => {
     if (stop.now) {
@@ -181,7 +219,7 @@ async function build(
     part.texts[at - number * NOTES_A_PART] = words;
     if (--part.left === 0) {
       openParts.delete(number);
-      await output.text(`data/s/${String(number)}.html`, dataDocument(part.texts));
+      await writeData(`data/s/${String(number)}.html`, part.texts);
     }
   };
   const entries: ([string, NoteEntry] | undefined)[] = [];
@@ -237,7 +275,7 @@ async function build(
       failed.push({ path, message: error instanceof Error ? error.message : String(error) });
       page.html = '<p class="v2s-empty">This note could not be drawn when the site was built.</p>';
     }
-    await output.text(`data/n/${id}.html`, dataDocument(page));
+    await writeData(`data/n/${id}.html`, page);
 
     // The properties are shown above the note, so they are words of the page as well. They come after the
     // lines of the note, so that a line that the search finds there has the number of its line in the note.
@@ -260,7 +298,8 @@ async function build(
       await output.text(MARKER, markerText(version, extraPaths));
       await output.text(".nojekyll", "");
       // For the one who gets the site without having built it
-      await output.text("README.txt", siteReadme(app.vault.getName(), doc.documentElement.lang));
+      // A locked site does not say the name of the vault
+      await output.text("README.txt", siteReadme(sealed === null ? app.vault.getName() : "", doc.documentElement.lang, sealed !== null));
 
       await severalAtATime(choice.notes.length, AT_A_TIME, async (at) => {
         check();
@@ -284,7 +323,15 @@ async function build(
       );
       const styles = await captureStyles(doc, (text) => outside.names(text));
       const fonts = await captureScriptFonts(doc, app.vault.adapter, normalizePath(app.vault.configDir + "/fonts"));
-      await output.text("app/obsidian.css", styles.css + fonts.css);
+      const sheet = styles.css + fonts.css;
+      if (sealed === null) {
+        await output.text("app/obsidian.css", sheet);
+      } else {
+        // A rule of a snippet may name a note. The page takes the sheet in as a part of itself, so what the
+        // sheet uses is named from the page, not from the folder of the sheet. The fonts and signs it uses
+        // stay as they are: they are of Obsidian and of the theme.
+        await output.text(LOCKED_STYLES, dataDocument(await lockText(sealed.keys, LOCKED_STYLES, sheet.replaceAll('url("res/', 'url("app/res/'))));
+      }
       for (const resource of [...styles.resources, ...fonts.resources]) {
         await output.binary("app/" + resource.name, resource.bytes);
       }
@@ -298,12 +345,15 @@ async function build(
       check();
       const [from, to] = layout.copies[at] ?? ["", ""];
       progress(done, total, from);
-      if (from !== "") {
+      if (from !== "" && sealed === null) {
         await output.copy(from, to);
+      } else if (from !== "" && sealed !== null) {
+        const bytes = new Uint8Array(await app.vault.adapter.readBinary(from));
+        await output.text(to, dataDocument(toBase64(await lock(sealed.keys, to, bytes))));
       }
       done++;
     });
-    for (const file of choice.extra) {
+    for (const file of ownFiles) {
       check();
       progress(done, total, file.from);
       await output.copy(file.from, file.to);
@@ -337,12 +387,17 @@ async function build(
       system: Platform.isMacOS ? "mod-macos" : Platform.isWin ? "mod-windows" : "mod-linux",
       icons,
     };
-    await output.text("data/index.js", `__site.index(${JSON.stringify(index)});\n`);
+    if (sealed === null) {
+      await output.text("data/index.js", `__site.index(${JSON.stringify(index)});\n`);
+    } else {
+      const locked: LockedSite = { v: 1, salt: sealed.salt, rounds: LOCK_ROUNDS, theme: index.theme, index: await lockText(sealed.keys, LOCKED_INDEX, JSON.stringify(index)) };
+      await output.text("data/index.js", `__site.locked(${JSON.stringify(locked)});\n`);
+    }
     await output.text("app/viewer.css", VIEWER_CSS);
     await output.text("app/viewer.js", VIEWER_JS);
     await output.text("app/frame.js", FRAME_JS);
     // The page itself comes last: a folder without it is not taken for a site
-    await output.text("index.html", indexHtml(index.name, doc.documentElement.lang));
+    await output.text("index.html", indexHtml(sealed === null ? index.name : null, doc.documentElement.lang));
     check();
     progress(total, total, "Writing");
     // Only now does the site take its place: until then there is
@@ -352,13 +407,14 @@ async function build(
 
     return {
       notes: choice.notes.length,
-      files: layout.copies.length + choice.extra.length,
+      files: layout.copies.length + ownFiles.length,
       place: written.place,
       bytes: written.bytes,
       millis: Date.now() - start,
       failed: failed.sort((a, b) => a.path.localeCompare(b.path)),
       unfinished: unfinished.sort(),
       mentions: mentions.found(),
+      salt: sealed?.salt ?? null,
     };
   } catch (error) {
     await output.abort().catch(() => undefined);
@@ -424,9 +480,13 @@ function viewClasses(app: App): string {
   return classes.filter((name) => name !== "").join(" ");
 }
 
-/** @param language the language Obsidian is set to: the browser chooses fonts and breaks words by it, as Obsidian does */
-function indexHtml(name: string, language: string): string {
-  const title = name.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+/**
+ * @param name the name of the vault, or null for a locked site: its page says nothing of the vault, and has the style sheets of Obsidian only once it is opened
+ * @param language the language Obsidian is set to: the browser chooses fonts and breaks words by it, as Obsidian does
+ */
+function indexHtml(name: string | null, language: string): string {
+  const title = (name ?? "Locked").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const sheet = name === null ? "" : '<link rel="stylesheet" href="app/obsidian.css">\n';
   const lang = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(language) ? language : "en";
   return `<!doctype html>
 <html lang="${lang}">
@@ -435,8 +495,7 @@ function indexHtml(name: string, language: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="app/obsidian.css">
-<link rel="stylesheet" href="app/viewer.css">
+${sheet}<link rel="stylesheet" href="app/viewer.css">
 </head>
 <body>
 <noscript>This page needs JavaScript to show the notes.</noscript>
