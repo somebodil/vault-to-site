@@ -6,8 +6,9 @@ import { buildSite } from "./site.ts";
 
 /**
  * What a program that runs Obsidian without its window leaves in the page
- * for a command (obsidian-cmd-runner). It is not there when a person runs
- * the command.
+ * for a command: owr, as `window.owr`, and as `window.obsidianCmdRunner`
+ * when it had its first name. It is not there when a person runs the
+ * command.
  */
 interface Runner {
   /** What the run was given: `settings` holds settings of this plugin, laid over the saved ones */
@@ -34,7 +35,8 @@ interface Runner {
  * @returns false when a person runs the command: nothing was done then
  */
 export async function buildForProgram(app: App, saved: Settings, version: string, stop: { now: boolean }): Promise<boolean> {
-  const runner = (window as unknown as { obsidianCmdRunner?: Runner }).obsidianCmdRunner;
+  const page = window as unknown as { owr?: Runner; obsidianCmdRunner?: Runner };
+  const runner = page.owr ?? page.obsidianCmdRunner;
   if (runner === undefined) {
     return false;
   }

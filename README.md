@@ -70,10 +70,10 @@ If you sync the vault, keep it out of the sync: with git, add `vault-to-site.zip
 
 ## Building by a program
 
-A program has nobody to look at a dialog: [obsidian-cmd-runner](https://github.com/somebodil/obsidian-cmd-runner) starts Obsidian without its window, on a build server after a push or from a script, and runs the command **Build a site** there. No dialog opens then, and the site is built at once. Install the runner with `npm install -g obsidian-cmd-runner` (Node.js 22.18 or later, on Linux or macOS).
+A program has nobody to look at a dialog: [owr](https://github.com/somebodil/owr) starts Obsidian without its window, on a build server after a push or from a script, and runs the command **Build a site** there. No dialog opens then, and the site is built at once. Install the runner with `npm install -g owr` (Node.js 22.18 or later, on Linux or macOS).
 
 ```sh
-obsidian-cmd-runner --vault notes --plugin somebodil/vault-to-site --command vault-to-site:build
+owr --vault notes --plugin somebodil/vault-to-site --command vault-to-site:build
 ```
 
 Told nothing more, it goes by what the plugin has saved in the vault, in `.obsidian/plugins/vault-to-site/data.json`. Without that file, as in a fresh copy of a repository that does not hold it, it goes by the settings the plugin begins with, which still leave out `type: private` and `publish: false`. Where nothing is ticked, the whole vault goes in, and where no place is named, the site is an archive `vault-to-site.zip` in the vault. It is better to say in the run what goes in, by a property that every note of the site must have. Then a new note does not go in only because it is there:
@@ -90,7 +90,7 @@ Told nothing more, it goes by what the plugin has saved in the vault, in `.obsid
 The command is given these as `settings`. With the file as `site.json` in the vault:
 
 ```sh
-obsidian-cmd-runner --vault notes --plugin somebodil/vault-to-site \
+owr --vault notes --plugin somebodil/vault-to-site \
   --command vault-to-site:build --arg "settings=$(cat notes/site.json)"
 ```
 
