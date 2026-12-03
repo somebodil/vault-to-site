@@ -222,9 +222,9 @@ video.v2s-left-out {
   color: var(--text-success, #08b94e);
 }
 
-/* With every number shown, the note makes room for them */
+/* The room at the left of the note that the numbers need, where it has too little (line-view.ts) */
 .v2s .v2s-numbered > .markdown-preview-sizer {
-  padding-inline-start: var(--v2s-gutter, 64px);
+  padding-inline-start: var(--v2s-gutter);
 }
 
 ::highlight(v2s-lines) {

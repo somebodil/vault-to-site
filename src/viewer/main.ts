@@ -260,11 +260,9 @@ function start(index: SiteIndex): void {
   /** True while the address is changing to lines the reader chose by their numbers */
   let picked = false;
 
-  // ---- What the reader sets, kept by the browser: the keys, and the numbers of the lines ----
+  // ---- What the reader sets, kept by the browser: the keys ----
   const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
   let hotkeys = readHotkeys(kept.get("hotkeys"));
-  let isNumbered = kept.get("line-numbers") === "1";
-  lines.number(isNumbered);
   const settingsHost = {
     icons,
     isMac,
@@ -272,12 +270,6 @@ function start(index: SiteIndex): void {
     setHotkeys(action: Action, keys: Hotkey[] | null) {
       hotkeys = { ...hotkeys, [action]: keys ?? ACTIONS[action].defaults };
       kept.set("hotkeys", writeHotkeys(hotkeys));
-    },
-    lineNumbers: () => isNumbered,
-    setLineNumbers(on: boolean) {
-      isNumbered = on;
-      kept.set("line-numbers", on ? "1" : "0");
-      lines.number(on);
     },
   };
   const titleParent = el("div", { cls: "view-header-title-parent" });

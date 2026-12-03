@@ -7,14 +7,12 @@ export interface SettingsHost {
   hotkeys(): Hotkeys;
   /** Keeps the keys of an action, or its defaults again for null */
   setHotkeys(action: Action, hotkeys: Hotkey[] | null): void;
-  lineNumbers(): boolean;
-  setLineNumbers(on: boolean): void;
 }
 
 /**
  * The settings of the reader, in a dialog with the classes of the settings
- * of Obsidian: the keys that start what the site does, and the numbers of
- * the lines. The browser keeps them, for this reader only.
+ * of Obsidian: the keys that start what the site does. The browser keeps
+ * them, for this reader only.
  */
 export function openSettings(host: SettingsHost): void {
   const { icons, isMac } = host;
@@ -102,30 +100,6 @@ export function openSettings(host: SettingsHost): void {
     window.addEventListener("pointerdown", onPointer, true);
   };
 
-  const toggle = (name: string, description: string, isOn: () => boolean, set: (on: boolean) => void): HTMLElement => {
-    const box = el("div", { cls: "checkbox-container", attr: { role: "switch", tabindex: "0", "aria-label": name } });
-    const show = (): void => {
-      box.classList.toggle("is-enabled", isOn());
-      box.setAttribute("aria-checked", String(isOn()));
-    };
-    const flip = (): void => {
-      set(!isOn());
-      show();
-    };
-    box.addEventListener("click", flip);
-    box.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        flip();
-      }
-    });
-    show();
-    return el("div", { cls: "setting-item mod-toggle" }, [
-      el("div", { cls: "setting-item-info" }, [el("div", { cls: "setting-item-name", text: name }), el("div", { cls: "setting-item-description", text: description })]),
-      el("div", { cls: "setting-item-control" }, [box]),
-    ]);
-  };
-
   const heading = (name: string): HTMLElement => el("div", { cls: "setting-item setting-item-heading" }, [el("div", { cls: "setting-item-info" }, [el("div", { cls: "setting-item-name", text: name })])]);
 
   const close = (): void => {
@@ -149,13 +123,6 @@ export function openSettings(host: SettingsHost): void {
       el("div", { cls: "modal-content vertical-tab-content" }, [
         heading("Hotkeys"),
         ...(Object.keys(ACTIONS) as Action[]).map(hotkeyRow),
-        heading("Lines"),
-        toggle(
-          "Show line numbers",
-          "A number at the left of every line of a note. Without it, the number shows where the pointer is. Click a number for the address of its line, and hold Shift for the lines up to it.",
-          () => host.lineNumbers(),
-          (on) => host.setLineNumbers(on),
-        ),
       ]),
     ]),
   ]);
