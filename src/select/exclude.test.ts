@@ -28,7 +28,7 @@ describe("parseExcludeRules", () => {
     parseExcludeRules(input).patterns.some((pattern) => pattern.test(path));
 
   it("has no patterns for an empty input", () => {
-    assert.deepEqual(parseExcludeRules("  "), { patterns: [], hasInvalid: false, invalid: [] });
+    assert.deepEqual(parseExcludeRules("  "), { patterns: [], invalid: [] });
   });
 
   it("matches a path with any of the patterns, ignoring case", () => {
@@ -42,11 +42,11 @@ describe("parseExcludeRules", () => {
 
   it("reports an invalid pattern and keeps the valid ones", () => {
     const rules = parseExcludeRules("^a/, (unclosed");
-    assert.equal(rules.hasInvalid, true);
     assert.deepEqual(
       rules.patterns.map((pattern) => pattern.source),
       ["^a\\/"],
     );
+    assert.deepEqual(rules.invalid, ["(unclosed"]);
   });
 
   it("reads a kind of letter, and a sign outside the basic plane as one sign", () => {

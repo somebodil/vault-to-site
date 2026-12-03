@@ -1,12 +1,16 @@
-import { fileAddress, readNoteAddress, type NotePage, type SearchPart, type SiteGlobal, type SiteIndex } from "../site-format.ts";
+import { noteLines } from "../lines.ts";
+import { fileAddress, lineAddress, readNoteAddress, type NotePage, type NotePlace, type SearchPart, type SiteGlobal, type SiteIndex } from "../site-format.ts";
 import { el, iconButton, kept, loadData, setIcon } from "./dom.ts";
 import { haystack, missingParts, type Haystack } from "./find.ts";
 import { addFolding, foldCallout, openCallouts, unfoldFor } from "./fold.ts";
 import { graphView } from "./graph.ts";
 import { dressEmbeds, dressLists, dressPdfs } from "./dress.ts";
-import { copyText, fileView, findHeading, noteBlocks, noteOfAddress, propertiesView, sameAddress, titleOf } from "./note.ts";
+import { ACTIONS, hotkeyOf, isTyped, readHotkeys, sameHotkey, writeHotkeys, type Action, type Hotkey } from "./hotkeys.ts";
+import { lineView } from "./line-view.ts";
+import { copyText, fileView, findHeading, noteBlocks, noteNodes, noteOfAddress, propertiesView, sameAddress, titleOf } from "./note.ts";
 import { watchPreviews } from "./preview.ts";
-import { createSearch, type Found } from "./search.ts";
+import { createSearch } from "./search.ts";
+import { openSettings } from "./settings.ts";
 import { watchSwipe, type Side } from "./swipe.ts";
 import { buildTree, homeNote, treeView } from "./tree.ts";
 
@@ -16,9 +20,10 @@ import { buildTree, homeNote, treeView } from "./tree.ts";
  * it the same look: the tree of files on the left, the note in the middle,
  * the outline and the backlinks on the right.
  *
- * The address after index.html says which note is open: `#/<id>`, or
- * `#/<id>/<heading>`. So the buttons of the browser go back and forth between
- * notes, and an address can be kept or passed on.
+ * The address after index.html says which note is open: `#/<id>`,
+ * `#/<id>/<heading>`, or `#/<id>:L12-L20` for lines of it. So the buttons of
+ * the browser go back and forth between notes, and an address can be kept or
+ * passed on.
  */
 
 /**
@@ -37,12 +42,7 @@ let texts: Haystack[] = [];
 const PARTS_AT_A_TIME = 6;
 
 // The list of what there is comes with the page itself (index.html loads it as a script): the site starts with it
-const site: SiteGlobal = {
-  index(loaded) {
-    start(loaded);
-  },
-};
-(window as unknown as { __site: SiteGlobal }).__site = site;
+(window as unknown as { __site: SiteGlobal }).__site = { index: start };
 
 function keepPage(id: string, page: NotePage): void {
   pages.delete(id);
@@ -65,8 +65,10 @@ function keepSearchPart(part: number, data: unknown): void {
   if (!Array.isArray(data)) {
     return;
   }
-  const entries = (data as unknown[]).filter((entry): entry is SearchPart[number] => Array.isArray(entry) && typeof entry[0] === "string" && typeof entry[1] === "string");
-  textParts[part] = entries.map(([id, text]) => haystack(id, text));
+  const entries = (data as unknown[]).filter(
+    (entry): entry is SearchPart[number] => Array.isArray(entry) && typeof entry[0] === "string" && typeof entry[1] === "string" && typeof entry[2] === "number",
+  );
+  textParts[part] = entries.map(([id, text, lines]) => haystack(id, text, lines));
   // In the order of their numbers, whichever came first: a search finds the same lines first every time
   texts = textParts.flat();
 }
@@ -94,8 +96,7 @@ async function loadNote(id: string): Promise<NotePage | null> {
   const page = pages.get(id);
   if (page !== undefined) {
     // Used now: it is the last to give way
-    pages.delete(id);
-    pages.set(id, page);
+    keepPage(id, page);
   }
   return page ?? null;
 }
@@ -183,14 +184,14 @@ function start(index: SiteIndex): void {
       searchLoading = asked;
       return asked;
     },
-    go(id, find) {
-      // The address does not change for a note that is open or on its way: nothing would be told of it
-      if (window.location.hash === "#/" + id || (current === id && find !== null)) {
-        void show(id, "", find);
+    go(id, line) {
+      const address = line === null ? "#/" + id : lineAddress(id, [line, line]);
+      // The browser tells nothing of the address it has already
+      if (sameAddress(address, window.location.hash)) {
+        void show(readNoteAddress(address));
         return;
       }
-      pendingFind = find;
-      window.location.hash = "#/" + id;
+      window.location.hash = address;
     },
   });
 
@@ -232,6 +233,53 @@ function start(index: SiteIndex): void {
   for (const type of ["wheel", "touchstart", "keydown", "mousedown"]) {
     scroller.addEventListener(type, () => (putBack = null), { passive: true });
   }
+  /** What the site adds to a note that Obsidian adds with script: to the note that is shown, and to the note of a link */
+  const dress = (view: HTMLElement, canFoldLists: boolean): void => {
+    dressLists(view, triangle, canFoldLists);
+    dressEmbeds(view, icons["maximize-2"] ?? "");
+    dressPdfs(view);
+  };
+  const lines = lineView({
+    scroller,
+    sizer,
+    address: (span) => lineAddress(current, span),
+    pick(span) {
+      const address = lineAddress(current, span);
+      void copyText(new URL(address, window.location.href).href);
+      if (!sameAddress(address, window.location.hash)) {
+        picked = true;
+        // In place of the address there is: choosing lines is not a step to go back by
+        window.location.replace(address);
+      }
+    },
+    reveal(target) {
+      unfoldFor(sizer, target);
+      openCallouts(sizer, target);
+    },
+  });
+  /** True while the address is changing to lines the reader chose by their numbers */
+  let picked = false;
+
+  // ---- What the reader sets, kept by the browser: the keys, and the numbers of the lines ----
+  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+  let hotkeys = readHotkeys(kept.get("hotkeys"));
+  let isNumbered = kept.get("line-numbers") === "1";
+  lines.number(isNumbered);
+  const settingsHost = {
+    icons,
+    isMac,
+    hotkeys: () => hotkeys,
+    setHotkeys(action: Action, keys: Hotkey[] | null) {
+      hotkeys = { ...hotkeys, [action]: keys ?? ACTIONS[action].defaults };
+      kept.set("hotkeys", writeHotkeys(hotkeys));
+    },
+    lineNumbers: () => isNumbered,
+    setLineNumbers(on: boolean) {
+      isNumbered = on;
+      kept.set("line-numbers", on ? "1" : "0");
+      lines.number(on);
+    },
+  };
   const titleParent = el("div", { cls: "view-header-title-parent" });
   const title = el("div", { cls: "view-header-title" });
   const outline = el("div");
@@ -283,7 +331,7 @@ function start(index: SiteIndex): void {
     };
     const bg = el("div", { cls: "modal-bg" });
     const closeButton = iconButton(icons, "x", "Close", closeGraph);
-    closeButton.classList.add("v2s-graph-close");
+    closeButton.classList.add("v2s-modal-close");
     const modal = el("div", { cls: "modal-container mod-dim v2s-modal" }, [bg, el("div", { cls: "modal v2s-graph-modal" }, [closeButton, whole.el])]);
     bg.addEventListener("click", closeGraph);
     window.addEventListener("keydown", onKey);
@@ -294,6 +342,7 @@ function start(index: SiteIndex): void {
   const left = el("div", { cls: "v2s-left" }, [
     el("div", { cls: "v2s-left-top" }, [el("div", { cls: "v2s-vault-name", text: index.name }), iconButton(icons, "search", "Search", () => search.open("")), themeButton]),
     tree.el,
+    el("div", { cls: "v2s-left-bottom" }, [iconButton(icons, "settings", "Settings", () => openSettings(settingsHost))]),
   ]);
   const right = el("div", { cls: "v2s-right" }, [
     el("div", { cls: "v2s-pane-title", text: "Outline" }),
@@ -413,9 +462,6 @@ function start(index: SiteIndex): void {
   // ---- Showing a note ----
   let drawing = 0;
 
-  /** What a search asked to be shown in the note it leads to */
-  let pendingFind: Found | null = null;
-
   /** Scrolls to something in the note, after opening the folded headings and the closed callouts that hide it */
   const bring = (target: Element, block: ScrollLogicalPosition): void => {
     unfoldFor(sizer, target);
@@ -423,7 +469,13 @@ function start(index: SiteIndex): void {
     target.scrollIntoView({ block });
   };
 
-  const show = async (id: string, heading: string, find: Found | null): Promise<void> => {
+  /**
+   * Shows a place in a note: a heading, or lines that are marked.
+   *
+   * @param isPicked true for lines the reader chose by their numbers: they are in sight already
+   */
+  const show = async (place: NotePlace, isPicked = false): Promise<void> => {
+    const { id } = place;
     const turn = ++drawing;
     putBack = null;
     const note = index.notes[id];
@@ -434,31 +486,20 @@ function start(index: SiteIndex): void {
       sizer.replaceChildren(el("div", { cls: "v2s-empty", text: "This note is not part of the site." }));
       title.textContent = "";
       titleParent.textContent = "";
+      lines.set([]);
       drawOutline([]);
       backlinks.replaceChildren();
       drawLocalGraph();
       return;
     }
     // A note that is shown already is not drawn again for another place in it: what the reader folded stays folded
-    if (id !== current && !(await draw(id, path, turn, heading, find))) {
+    if (id !== current && !(await draw(place, path, turn))) {
       return;
     }
 
-    const found = find !== null ? textPlace(find) : null;
     const state: unknown = window.history.state;
-    if (found !== null) {
-      unfoldFor(sizer, found.block);
-      openCallouts(sizer, found.text?.parentElement ?? found.block);
-      if (found.text === null) {
-        found.block.scrollIntoView({ block: "start" });
-      } else {
-        // A line of a long block, as of a block of code: the line is brought into sight, a third down the window
-        const line = document.createRange();
-        line.selectNodeContents(found.text);
-        scroller.scrollTop += line.getBoundingClientRect().top - scroller.getBoundingClientRect().top - scroller.clientHeight / 3;
-      }
-      flash(found.text?.parentElement ?? found.block);
-    } else if (isPlace(state) && state.id === id) {
+    if (isPlace(state) && state.id === id) {
+      lines.mark(place.lines, false);
       // A note that is come back to with the buttons of the browser is where it was left, also when its address names a heading
       putBack = state.scroll;
       scroller.scrollTop = state.scroll;
@@ -468,12 +509,19 @@ function start(index: SiteIndex): void {
         }
       }, 4000);
     } else {
-      goTo(heading);
+      goTo(place, isPicked);
     }
   };
 
-  /** Goes to a heading of the note that is shown, or to its top for no heading and for one it does not have */
-  const goTo = (heading: string): void => {
+  /**
+   * Goes to lines of the note that is shown and marks them, or to a heading of it. Without either, and for
+   * lines or a heading the note does not have, to its top.
+   */
+  const goTo = ({ heading, lines: span }: NotePlace, isPicked = false): void => {
+    lines.mark(span, !isPicked);
+    if (span !== null) {
+      return;
+    }
     const named = heading !== "" ? headingEl(heading) : null;
     if (named !== null) {
       bring(named, "start");
@@ -489,7 +537,8 @@ function start(index: SiteIndex): void {
   };
 
   /** Draws a note into the page. False when it could not be, or another note was asked for meanwhile. */
-  const draw = async (id: string, path: string, turn: number, heading: string, find: Found | null): Promise<boolean> => {
+  const draw = async (place: NotePlace, path: string, turn: number): Promise<boolean> => {
+    const { id } = place;
     const note = index.notes[id];
     const file = index.files[id];
     /**
@@ -512,6 +561,7 @@ function start(index: SiteIndex): void {
     const header = el("div", { cls: "mod-header mod-ui" });
     const parts: Node[] = [el("div", { cls: "markdown-preview-pusher" }), header];
     let headings: [number, string][] = [];
+    let noteLinesOf: ReturnType<typeof noteLines> = [];
     if (index.inlineTitle) {
       header.appendChild(el("div", { cls: "inline-title", text: titleOf(path) }));
     }
@@ -528,8 +578,9 @@ function start(index: SiteIndex): void {
         // Nothing of the note before is left standing, as if it were this one, and the note can be asked for again
         current = "";
         const again = el("a", { text: "Try again", attr: { href: "#", role: "button" } });
-        again.addEventListener("click", () => void show(id, heading, find));
+        again.addEventListener("click", () => void show(place));
         sizer.replaceChildren(el("div", { cls: "v2s-empty" }, [document.createTextNode("This note could not be loaded. "), again]));
+        lines.set([]);
         drawOutline([]);
         backlinks.replaceChildren();
         drawLocalGraph();
@@ -538,15 +589,17 @@ function start(index: SiteIndex): void {
       if (page.props.length > 0) {
         header.appendChild(propertiesView(page.props, icons));
       }
-      parts.push(...noteBlocks(page.html));
+      const nodes = noteNodes(page.html, false);
+      // Counted before the site adds what is not of the note, as the button that opens a PDF
+      noteLinesOf = noteLines(nodes);
+      parts.push(...noteBlocks(nodes));
       headings = page.h;
     }
     parts.push(el("div", { cls: "mod-footer mod-ui" }));
     sizer.replaceChildren(...parts);
     current = id;
-    dressLists(sizer, triangle, canFold("lists"));
-    dressEmbeds(sizer, icons["maximize-2"] ?? "");
-    dressPdfs(sizer);
+    dress(sizer, canFold("lists"));
+    lines.set(noteLinesOf);
     if (canFold("headings")) {
       addFolding(sizer, triangle);
     }
@@ -563,72 +616,6 @@ function start(index: SiteIndex): void {
   /** The heading an address names: as it is written, or else as Obsidian would still find it */
   const headingEl = (heading: string): HTMLElement | null =>
     findHeading(ownHeadings(), (h) => h.getAttribute("data-heading") ?? h.textContent.trim(), heading);
-
-  /**
-   * Where in the note a search found its words: the block that holds the
-   * line of the row that was chosen, and without one, the first block that
-   * holds the words. In that block, the smallest part that still holds
-   * them, as one row of a table, and in that part the piece of text on the
-   * line, as one line of a block of code.
-   *
-   * Words are compared as they are read, not as they are marked up: a line
-   * with a word in bold is one line, and what stands above the note, as its
-   * name, is not looked at.
-   */
-  const textPlace = (find: Found): { block: Element; text: Text | null } | null => {
-    const plain = (text: string): string => text.replace(/\s+/g, " ").trim().toLowerCase();
-    const words = plain(find.text);
-    // A row shows a line cut to fit, with a sign where it was cut
-    const line = plain(find.line.replace(/^…/, ""));
-    if (words === "") {
-      return null;
-    }
-    let first: { block: Element; wanted: string } | null = null;
-    for (const block of Array.from(sizer.children)) {
-      if (block.classList.contains("mod-ui") || block.classList.contains("markdown-preview-pusher")) {
-        continue;
-      }
-      const text = plain(block.textContent);
-      if (line !== "" && text.includes(line)) {
-        first = { block, wanted: line };
-        break;
-      }
-      if (first === null && text.includes(words)) {
-        first = { block, wanted: words };
-      }
-    }
-    if (first === null) {
-      return null;
-    }
-    const { wanted } = first;
-    let at = first.block;
-    for (;;) {
-      const inner: Element | undefined = Array.from(at.children).find((child) => plain(child.textContent).includes(wanted));
-      if (inner === undefined) {
-        break;
-      }
-      at = inner;
-    }
-    // The piece of text that holds the words, on the line of the row where several lines hold them
-    const whole = at.textContent;
-    const walker = document.createTreeWalker(at, NodeFilter.SHOW_TEXT);
-    let anywhere: Text | null = null;
-    let offset = 0;
-    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-      const piece = node.textContent ?? "";
-      if (node instanceof Text && plain(piece).includes(words)) {
-        const from = offset + Math.max(0, piece.toLowerCase().indexOf(words.split(" ")[0] ?? ""));
-        const next = whole.indexOf("\n", from);
-        const around = plain(whole.slice(whole.lastIndexOf("\n", from) + 1, next === -1 ? whole.length : next));
-        if (line === "" || around.includes(line) || (around !== "" && line.includes(around))) {
-          return { block: at, text: node };
-        }
-        anywhere ??= node;
-      }
-      offset += piece.length;
-    }
-    return { block: at, text: anywhere };
-  };
 
   const drawOutline = (headings: [number, string][]): void => {
     if (headings.length === 0) {
@@ -710,7 +697,7 @@ function start(index: SiteIndex): void {
     if (here !== "" && current !== "" && readNoteAddress(here).id === current && sameAddress(here, window.location.hash) && !(event.ctrlKey || event.metaKey || event.shiftKey)) {
       event.preventDefault();
       putBack = null;
-      goTo(readNoteAddress(here).heading);
+      goTo(readNoteAddress(here));
       return;
     }
     // A link inside the page that is not a note, as the one from a footnote: the address is left alone
@@ -759,11 +746,7 @@ function start(index: SiteIndex): void {
   watchPreviews(app, {
     isNote: (id) => index.notes[id] !== undefined,
     load: loadNote,
-    dress: (view) => {
-      dressLists(view, triangle, false);
-      dressEmbeds(view, icons["maximize-2"] ?? "");
-      dressPdfs(view);
-    },
+    dress: (view) => dress(view, false),
   });
 
   // Where a note is scrolled to is kept with its place in the history of the browser
@@ -789,16 +772,22 @@ function start(index: SiteIndex): void {
   );
 
   window.addEventListener("keydown", (event) => {
-    const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
-    // Not the key that prints: a note of the site can be printed as any page
-    if ((event.ctrlKey || event.metaKey) && (event.key === "k" || event.key === "o")) {
-      event.preventDefault();
-      search.open("");
-    } else if (event.key === "/" && !typing) {
-      event.preventDefault();
-      search.open("");
-    } else if (event.key === "Escape") {
+    if (event.key === "Escape") {
       search.close();
+      return;
+    }
+    const pressed = hotkeyOf(event, isMac);
+    if (pressed === null || event.repeat) {
+      return;
+    }
+    // A key that types is the reader's while they type
+    const isTyping = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || (event.target instanceof HTMLElement && event.target.isContentEditable);
+    if (isTyping && isTyped(pressed)) {
+      return;
+    }
+    if (hotkeys.search.some((hotkey) => sameHotkey(hotkey, pressed))) {
+      event.preventDefault();
+      search.open("");
     }
   });
 
@@ -810,11 +799,10 @@ function start(index: SiteIndex): void {
     if (window.location.hash.length > 1 && !window.location.hash.startsWith("#/") && current !== "") {
       return;
     }
-    const { id, heading } = readNoteAddress(window.location.hash);
-    const wanted = id !== "" ? id : firstId;
-    const find = pendingFind;
-    pendingFind = null;
-    void show(wanted, heading, find);
+    const place = readNoteAddress(window.location.hash);
+    const isPicked = picked;
+    picked = false;
+    void show({ ...place, id: place.id !== "" ? place.id : firstId }, isPicked);
   };
   window.addEventListener("hashchange", route);
   route();

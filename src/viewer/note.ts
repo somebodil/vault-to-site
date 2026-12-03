@@ -1,5 +1,6 @@
 import { readNoteAddress, type PropertyEntry, type PropertyValue } from "../site-format.ts";
-import { el, htmlNodes, iconNodes } from "./dom.ts";
+import { readNote } from "../lines.ts";
+import { el, iconNodes } from "./dom.ts";
 
 /** The name of a note or file, without its folder and without `.md` */
 export function titleOf(path: string): string {
@@ -38,14 +39,14 @@ export function noteOfAddress(address: string, first: string): string {
 }
 
 /**
- * True when two addresses name the same note and the same heading, however
- * each of them is written. A browser tells nothing of a link to the address
- * it has already.
+ * True when two addresses name the same note and the same place in it,
+ * however each of them is written. A browser tells nothing of a link to the
+ * address it has already.
  */
 export function sameAddress(one: string, other: string): boolean {
   const a = readNoteAddress(one);
   const b = readNoteAddress(other);
-  return a.id === b.id && a.heading === b.heading;
+  return a.id === b.id && a.heading === b.heading && a.lines?.join() === b.lines?.join();
 }
 
 /**
@@ -56,9 +57,9 @@ export function sameAddress(one: string, other: string): boolean {
  * first block of a note has no space above it, and a rule can be given for
  * `.el-h2 + .el-p`.
  */
-export function noteBlocks(xml: string, isLazy = false): HTMLElement[] {
+export function noteBlocks(nodes: readonly Node[]): HTMLElement[] {
   const blocks: HTMLElement[] = [];
-  for (const node of noteNodes(xml, isLazy)) {
+  for (const node of nodes) {
     if (node instanceof Element) {
       const name = node.localName.toLowerCase();
       // What Obsidian draws from a block of code, as a diagram, keeps the name of the block it was written as
@@ -72,27 +73,20 @@ export function noteBlocks(xml: string, isLazy = false): HTMLElement[] {
 }
 
 /**
- * Reads a note back as it was written: as XML, so that a block inside a
- * paragraph stays there. Should a browser refuse the XML, the note is read as
- * HTML, which shows the same words with some of the nesting lost.
+ * The nodes of a note, read back as it was written (`readNote`), for this page.
  *
  * @param isLazy pictures and frames are fetched when they come into sight, not at once: for a small window on a note, which shows a part of it
  */
-function noteNodes(xml: string, isLazy: boolean): Node[] {
-  const parsed = new DOMParser().parseFromString(`<div xmlns="http://www.w3.org/1999/xhtml">${xml}</div>`, "application/xhtml+xml");
-  const root = parsed.documentElement;
-  if (root.localName === "div" && parsed.getElementsByTagName("parsererror").length === 0) {
-    if (isLazy) {
-      // Said while the note is still in the document it was read into, where nothing is fetched yet
-      for (const media of Array.from(root.querySelectorAll("img, iframe"))) {
-        media.setAttribute("loading", "lazy");
-      }
+export function noteNodes(xml: string, isLazy: boolean): Node[] {
+  const root = readNote(xml);
+  if (isLazy) {
+    // Said while the note is still in the document it was read into, where nothing is fetched yet
+    for (const media of Array.from(root.querySelectorAll("img, iframe"))) {
+      media.setAttribute("loading", "lazy");
     }
-    // Moved, not copied: the document they were read into is not used again
-    return Array.from(document.adoptNode(root).childNodes);
   }
-  // What Obsidian drew for the note. The build has cleaned it of scripts.
-  return htmlNodes(xml);
+  // Moved, not copied: the document they were read into is not used again
+  return Array.from(document.adoptNode(root).childNodes);
 }
 
 export async function copyText(text: string): Promise<void> {
@@ -125,9 +119,9 @@ export function fileView(asset: string, path: string): HTMLElement {
 /** The properties of a note, with the classes Obsidian gives them */
 export function propertiesView(props: PropertyEntry[], icons: Record<string, string>): HTMLElement {
   /** One item of a value: a link when it leads to a note of the site, else its words */
-  const linkOr = (cls: string, words: string, to: string | null | undefined, plainCls: string): HTMLElement => {
+  const linkOr = (cls: string, words: string, to: string | null | undefined): HTMLElement => {
     if (to === null || to === undefined) {
-      return el("div", { cls: plainCls, text: words });
+      return el("div", { cls, text: words });
     }
     const link = el("div", { cls: `${cls} internal-link`, text: words, attr: { role: "link", tabindex: "0" } });
     const go = (): void => {
@@ -152,7 +146,7 @@ export function propertiesView(props: PropertyEntry[], icons: Record<string, str
           el("div", { cls: "multi-select-pill" }, [
             kind === "tags"
               ? el("div", { cls: "multi-select-pill-content" }, [el("span", { text: plain(item) })])
-              : linkOr("multi-select-pill-content", plain(item), to?.[at], "multi-select-pill-content"),
+              : linkOr("multi-select-pill-content", plain(item), to?.[at]),
           ]),
         ),
       );
@@ -173,7 +167,7 @@ export function propertiesView(props: PropertyEntry[], icons: Record<string, str
       return field("metadata-input metadata-input-text mod-datetime", "datetime-local", value.slice(0, 19));
     }
     if (to?.[0] !== null && to?.[0] !== undefined) {
-      return el("div", { cls: "metadata-link" }, [linkOr("metadata-link-inner", plain(value), to[0], "metadata-link-inner")]);
+      return el("div", { cls: "metadata-link" }, [linkOr("metadata-link-inner", plain(value), to[0])]);
     }
     return el("div", { cls: "metadata-input-longtext", text: plain(value), attr: { placeholder: "Empty" } });
   };

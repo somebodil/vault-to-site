@@ -13,13 +13,13 @@
  */
 
 /** Takes the next piece of the archive */
-export type ZipSink = (piece: Uint8Array) => Promise<void>;
+type ZipSink = (piece: Uint8Array) => Promise<void>;
 
 /** Makes data smaller (raw deflate), or returns null where the browser cannot */
 export type Deflate = (data: Uint8Array) => Promise<Uint8Array | null>;
 
 /** A file that is ready to be added to an archive */
-export interface Packed {
+interface Packed {
   name: Uint8Array;
   crc: number;
   size: number;
@@ -69,7 +69,7 @@ export function crc32(data: Uint8Array): number {
 }
 
 /** Raw deflate with what the browser has. Null where it has none: files are then stored as they are. */
-export const browserDeflate: Deflate = async (data) => {
+const browserDeflate: Deflate = async (data) => {
   if (typeof CompressionStream === "undefined") {
     return null;
   }
@@ -78,9 +78,9 @@ export const browserDeflate: Deflate = async (data) => {
 };
 
 /** Makes data that was made smaller as it was (raw inflate), or returns null where the browser cannot */
-export type Inflate = (data: Uint8Array) => Promise<Uint8Array | null>;
+type Inflate = (data: Uint8Array) => Promise<Uint8Array | null>;
 
-export const browserInflate: Inflate = async (data) => {
+const browserInflate: Inflate = async (data) => {
   if (typeof DecompressionStream === "undefined") {
     return null;
   }

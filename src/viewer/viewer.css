@@ -84,6 +84,15 @@ body.v2s {
   color: var(--nav-item-color-active, inherit);
 }
 
+/* What the reader sets, at the foot of the files, where Obsidian has its settings */
+.v2s-left-bottom {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 6px 8px;
+  border-top: 1px solid var(--divider-color, #ddd);
+}
+
 /* ---- Middle: the note ---- */
 
 .v2s-main {
@@ -143,15 +152,13 @@ body.v2s {
   border: 0;
 }
 
-/* A phone or a tablet: Safari there draws a PDF in a frame as its first page only, cut to the frame */
 @media (pointer: coarse) {
+  /* A phone or a tablet: Safari there draws a PDF in a frame as its first page only, cut to the frame */
   .v2s-pdf {
     display: none;
   }
-}
 
-/* Safari on a phone or a tablet zooms the page in to a box with smaller letters when it is touched */
-@media (pointer: coarse) {
+  /* Safari on a phone or a tablet zooms the page in to a box with smaller letters when it is touched */
   .v2s-modal .prompt-input {
     font-size: max(16px, 1em);
   }
@@ -183,6 +190,57 @@ video.v2s-left-out {
   to {
     background-color: transparent;
   }
+}
+
+/* ---- The numbers of the lines, and the lines an address names (line-view.ts) ---- */
+
+.v2s-line-numbers {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.v2s-line-number {
+  position: absolute;
+  overflow: hidden;
+  color: var(--text-faint, #999);
+  font-family: var(--font-monospace, monospace);
+  font-size: var(--font-ui-smaller, 12px);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.v2s-line-number:hover,
+.v2s-line-number.is-marked {
+  color: var(--text-accent, #705dcf);
+}
+
+.v2s-line-number.is-copied {
+  color: var(--text-success, #08b94e);
+}
+
+/* With every number shown, the note makes room for them */
+.v2s .v2s-numbered > .markdown-preview-sizer {
+  padding-inline-start: var(--v2s-gutter, 64px);
+}
+
+::highlight(v2s-lines) {
+  background-color: var(--text-highlight-bg, rgba(255, 208, 0, 0.4));
+}
+
+/* A picture, a formula or a diagram that is a line of its own. Above Obsidian's rules that take the outline off pictures and formulas. */
+.v2s .markdown-rendered .v2s-line-seen {
+  outline: 3px solid var(--text-highlight-bg, rgba(255, 208, 0, 0.4));
+  outline-offset: 2px;
+}
+
+/* ---- Settings ---- */
+
+.v2s-settings {
+  width: min(640px, 94vw);
 }
 
 /* ---- Right: the outline and the backlinks ---- */
@@ -251,7 +309,8 @@ video.v2s-left-out {
   overflow: hidden;
 }
 
-.v2s-graph-close {
+/* The button that closes a dialog of the site: the graph of the site, and the settings */
+.v2s-modal-close {
   position: absolute;
   top: 8px;
   right: 8px;

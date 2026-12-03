@@ -1,9 +1,7 @@
 /** Finding notes by name and by text. Nothing here touches the page, so it is tested with plain Node.js. */
 
-const fold = (text: string): string => text.toLowerCase();
-
-/** A name in the form `foldedNameScore` compares: made once for a name, not at every key */
-export const foldName = fold;
+/** A text in lower case, as names and texts are compared: made once for a name, not at every key */
+export const foldName = (text: string): string => text.toLowerCase();
 
 /**
  * How well a name fits what was typed: 0 for not at all, more for better.
@@ -47,6 +45,8 @@ export interface Haystack {
   text: string;
   /** The same text in lower case, letter for letter */
   folded: string;
+  /** How many of its first lines are lines of the note: what follows them is not on a line of its own */
+  lines: number;
 }
 
 /**
@@ -54,9 +54,9 @@ export interface Haystack {
  * letter changes its length in lower case; then the lower case is shown too,
  * so that a place in one is the same place in the other.
  */
-export function haystack(id: string, text: string): Haystack {
-  const folded = fold(text);
-  return { id, text: folded.length === text.length ? text : folded, folded };
+export function haystack(id: string, text: string, lines = Infinity): Haystack {
+  const folded = foldName(text);
+  return { id, text: folded.length === text.length ? text : folded, folded, lines };
 }
 
 /**
@@ -79,11 +79,13 @@ export interface LineHit {
   text: string;
   start: number;
   end: number;
+  /** Its number in the note, from 1, as the site counts the lines of a note (lines.ts) */
+  line: number;
 }
 
 const ROW = 120;
 
-function cut(line: string, at: number, length: number): LineHit {
+function cut(line: string, at: number, length: number, number: number): LineHit {
   // A line starts after its indent. A line too long for a row starts a little before the match.
   const indent = line.length - line.trimStart().length;
   // A row that starts with the sign for a cut has one letter less, so the end of the line is that much nearer
@@ -94,6 +96,7 @@ function cut(line: string, at: number, length: number): LineHit {
     text: (isCut ? "…" : "") + line.slice(from, from + ROW - shift),
     start: at - from + shift,
     end: at - from + length + shift,
+    line: number,
   };
 }
 
@@ -103,30 +106,36 @@ function cut(line: string, at: number, length: number): LineHit {
  * A line is given once, and the text is not taken apart into lines to find them.
  */
 export function findLines(query: string, hay: Haystack, limit: number): LineHit[] {
-  const q = fold(query.trim());
+  const q = foldName(query.trim());
   if (q === "") {
     return [];
   }
   const { text, folded } = hay;
   const hits: LineHit[] = [];
-  /** Walks the lines that hold `needle`, until `take` has enough */
-  const scan = (needle: string, take: (start: number, end: number, at: number) => void): void => {
+  /** Walks the lines that hold `needle`, with the number of each, until `take` has enough */
+  const scan = (needle: string, take: (start: number, end: number, at: number, line: number) => void): void => {
     let from = 0;
+    let line = 1;
     while (hits.length < limit) {
       const at = folded.indexOf(needle, from);
       if (at === -1) {
         return;
       }
       const start = folded.lastIndexOf("\n", at) + 1;
+      // The lines between the one before and this one, counted on the way
+      for (let after = folded.indexOf("\n", from); after !== -1 && after < start; after = folded.indexOf("\n", after + 1)) {
+        line++;
+      }
       const next = folded.indexOf("\n", at);
       const end = next === -1 ? folded.length : next;
-      take(start, end, at);
+      take(start, end, at, line);
       from = end + 1;
+      line++;
     }
   };
 
-  scan(q, (start, end, at) => {
-    hits.push(cut(text.slice(start, end), at - start, q.length));
+  scan(q, (start, end, at, line) => {
+    hits.push(cut(text.slice(start, end), at - start, q.length, line));
   });
   if (hits.length > 0) {
     return hits;
@@ -137,10 +146,10 @@ export function findLines(query: string, hay: Haystack, limit: number): LineHit[
   if (lead === "" || words.length < 2) {
     return hits;
   }
-  scan(lead, (start, end, at) => {
-    const line = folded.slice(start, end);
-    if (words.every((word) => line.includes(word))) {
-      hits.push(cut(text.slice(start, end), at - start, lead.length));
+  scan(lead, (start, end, at, line) => {
+    const row = folded.slice(start, end);
+    if (words.every((word) => row.includes(word))) {
+      hits.push(cut(text.slice(start, end), at - start, lead.length, line));
     }
   });
   return hits;

@@ -1,14 +1,14 @@
-import { type App, Modal, normalizePath, Platform, Setting } from "obsidian";
+import { type App, Modal, normalizePath, Platform, Setting, type TextAreaComponent, type TextComponent } from "obsidian";
 import { planSite, readVault } from "../build/plan.ts";
 import { BuildStopped, buildSite } from "../build/site.ts";
 import { signatureOf, type Choice, type VaultFile } from "../select/choose.ts";
 import { parseExcludeRules } from "../select/exclude.ts";
 import { propertyProblems } from "../select/properties.ts";
-import { missingLeftOut, parentOf, setTick, ticker } from "../select/ticks.ts";
+import { missingLeftOut, nameOf, parentOf, setTick, ticker } from "../select/ticks.ts";
 import { placeOf, type Settings } from "../settings.ts";
 
 /** What the dialog needs of the plugin */
-export interface BuildHost {
+interface BuildHost {
   settings: Settings;
   version: string;
   save(): Promise<void>;
@@ -26,7 +26,6 @@ interface Folder {
 /** One collator for all names: `localeCompare` with options makes a new one for every pair it compares */
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 const byName = (a: string, b: string): number => collator.compare(a, b);
-const nameOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
 /**
  * The dialog a site is built from. It has three steps: choosing what goes in,
@@ -222,22 +221,32 @@ export class BuildModal extends Modal {
       drawTree();
     };
 
+    /** An input of a rule: what is typed is kept, and an input that does not work is marked, until it is corrected */
+    const ruleInput = (input: TextComponent | TextAreaComponent, key: "exclude" | "properties" | "include" | "only" | "extra", isBroken?: (value: string) => boolean): void => {
+      input.setValue(this.settings[key]);
+      const mark = (): void => {
+        if (isBroken !== undefined) {
+          input.inputEl.toggleClass("vault-to-site-invalid", isBroken(input.getValue()));
+        }
+      };
+      mark();
+      input.onChange((value) => {
+        this.change((settings) => {
+          settings[key] = value;
+        });
+        mark();
+        afterTyping();
+      });
+    };
+    const isBadPath = (value: string): boolean => parseExcludeRules(value).invalid.length > 0;
+    const isBadProperty = (value: string): boolean => propertyProblems(value).length > 0;
+
     new Setting(contentEl)
       .setName("Leave out by path")
       .setDesc("Regular expressions, separated by commas. A path that one of them matches stays out, ticked or not.")
       .addText((text) => {
-        text.setPlaceholder("^Archive/, \\.pdf$").setValue(this.settings.exclude);
-        const mark = (): void => {
-          text.inputEl.toggleClass("vault-to-site-invalid", parseExcludeRules(text.getValue()).hasInvalid);
-        };
-        mark();
-        text.onChange((value) => {
-          this.change((settings) => {
-            settings.exclude = value;
-          });
-          mark();
-          afterTyping();
-        });
+        text.setPlaceholder("^Archive/, \\.pdf$");
+        ruleInput(text, "exclude", isBadPath);
       });
 
     new Setting(contentEl)
@@ -246,37 +255,16 @@ export class BuildModal extends Modal {
         "One property a line, as key: value. A note that has one of them stays out, ticked or not. A key alone, as draft:, is every note with that property. A value between slashes, as type: /^(private|meta)$/, is a regular expression.",
       )
       .addTextArea((area) => {
-        area.setValue(this.settings.properties);
         area.inputEl.rows = 3;
-        const mark = (): void => {
-          area.inputEl.toggleClass("vault-to-site-invalid", propertyProblems(area.getValue()).length > 0);
-        };
-        mark();
-        area.onChange((value) => {
-          this.change((settings) => {
-            settings.properties = value;
-          });
-          mark();
-          afterTyping();
-        });
+        ruleInput(area, "properties", isBadProperty);
       });
 
     new Setting(contentEl)
       .setName("Take in only by path")
       .setDesc("Regular expressions, separated by commas. When there is one, a ticked note goes in only when one of them matches its path. Empty for every ticked note.")
       .addText((text) => {
-        text.setPlaceholder("^Guide/, ^Notes/20\\d\\d-").setValue(this.settings.include);
-        const mark = (): void => {
-          text.inputEl.toggleClass("vault-to-site-invalid", parseExcludeRules(text.getValue()).hasInvalid);
-        };
-        mark();
-        text.onChange((value) => {
-          this.change((settings) => {
-            settings.include = value;
-          });
-          mark();
-          afterTyping();
-        });
+        text.setPlaceholder("^Guide/, ^Notes/20\\d\\d-");
+        ruleInput(text, "include", isBadPath);
       });
 
     new Setting(contentEl)
@@ -285,33 +273,16 @@ export class BuildModal extends Modal {
         "One property a line, as publish: true. When there is one, a ticked note goes in only with such a property. Empty for every ticked note. A value between slashes, as tags: /^public/, is a regular expression.",
       )
       .addTextArea((area) => {
-        area.setValue(this.settings.only);
         area.inputEl.rows = 2;
-        const mark = (): void => {
-          area.inputEl.toggleClass("vault-to-site-invalid", propertyProblems(area.getValue()).length > 0);
-        };
-        mark();
-        area.onChange((value) => {
-          this.change((settings) => {
-            settings.only = value;
-          });
-          mark();
-          afterTyping();
-        });
+        ruleInput(area, "only", isBadProperty);
       });
 
     new Setting(contentEl)
       .setName("Put a file at a path of its own")
       .setDesc("One file a line, as Resume.pdf: Papers/Resume.pdf. The file of the vault after the colon goes into the site under the path before it, whatever the ticks and the rules say. Not for notes.")
       .addTextArea((area) => {
-        area.setValue(this.settings.extra);
         area.inputEl.rows = 2;
-        area.onChange((value) => {
-          this.change((settings) => {
-            settings.extra = value;
-          });
-          afterTyping();
-        });
+        ruleInput(area, "extra");
       });
 
     const place = new Setting(contentEl);
@@ -595,7 +566,12 @@ function size(bytes: number): string {
 function cutLines(choice: Choice): string[] {
   const byNote = new Map<string, string[]>();
   for (const { from, to } of choice.cut) {
-    byNote.set(from, [...(byNote.get(from) ?? []), to]);
+    const list = byNote.get(from);
+    if (list === undefined) {
+      byNote.set(from, [to]);
+    } else {
+      list.push(to);
+    }
   }
   return [...byNote].map(([from, to]) => `${from}  →  ${to.join(", ")}`);
 }

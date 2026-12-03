@@ -24,6 +24,11 @@ export function parentOf(path: string): string | null {
   return slash === -1 ? "" : path.slice(0, slash);
 }
 
+/** The name of a file or folder, without the folders it is in */
+export function nameOf(path: string): string {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
 /** True when `path` is `folder` or inside it */
 export function isAtOrUnder(path: string, folder: string): boolean {
   return folder === "" || path === folder || path.startsWith(folder + "/");

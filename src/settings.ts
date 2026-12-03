@@ -4,7 +4,7 @@ import { DEFAULT_PROPERTY_RULES } from "./select/properties.ts";
 import { movedPath, NO_TICKS, renameTicks, type Ticks } from "./select/ticks.ts";
 
 /** A site is written as one zip archive, or as a folder */
-export type Format = "zip" | "folder";
+type Format = "zip" | "folder";
 
 /** What the plugin keeps between sessions */
 export interface Settings {

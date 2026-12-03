@@ -14,7 +14,7 @@ import { assignIds, extensionOf } from "./ids.ts";
  */
 const OWN_PATH = "/";
 
-export interface SiteFiles {
+interface SiteFiles {
   /** The id of each note and of each file the notes use, by its path in the vault */
   ids: Map<string, string>;
   /** The address of each file the notes use, by its path in the vault: where a link or an embed of a note leads */

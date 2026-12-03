@@ -128,11 +128,6 @@ export function parsePropertyRules(input: string): PropertyRule[] {
 /** A key or a plain value as it is compared: in lower case, and with its letters in one form, as a pattern has them */
 const fold = (value: unknown): string => String(value).trim().normalize("NFC").toLowerCase();
 
-/** True when what a property holds meets the value of a rule: the same text, or text the regular expression finds something in */
-function meets(item: unknown, rule: PropertyRule): boolean {
-  return rule.pattern === undefined ? fold(item) === fold(rule.value) : rule.pattern.test(String(item).trim().normalize("NFC"));
-}
-
 /**
  * The first rule the properties of a note meet, or null. Upper and lower case
  * are the same in keys and in values. A property that is a list meets a rule
@@ -140,16 +135,23 @@ function meets(item: unknown, rule: PropertyRule): boolean {
  * itself, not on the list as a whole.
  */
 export function matchingRule(properties: Record<string, unknown> | undefined, rules: readonly PropertyRule[]): PropertyRule | null {
-  if (properties === undefined) {
+  if (properties === undefined || rules.length === 0) {
     return null;
   }
+  // Each key in lower case once, not again for every rule: this is asked of every note at every change in the dialog
+  const entries = Object.entries(properties).map(([key, value]): [string, unknown] => [fold(key), value]);
   for (const rule of rules) {
-    for (const [key, value] of Object.entries(properties)) {
-      if (fold(key) !== fold(rule.key)) {
+    const key = fold(rule.key);
+    const { pattern } = rule;
+    const wanted = fold(rule.value);
+    /** True when an item meets the value of the rule: the same text, or text the regular expression finds something in */
+    const meets = (item: unknown): boolean => (pattern === undefined ? fold(item) === wanted : pattern.test(String(item).trim().normalize("NFC")));
+    for (const [folded, value] of entries) {
+      if (folded !== key) {
         continue;
       }
       const items: unknown[] = Array.isArray(value) ? value : [value];
-      if (rule.value === "" || items.some((item) => meets(item, rule))) {
+      if (rule.value === "" || items.some(meets)) {
         return rule;
       }
     }

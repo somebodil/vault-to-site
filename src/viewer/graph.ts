@@ -167,6 +167,18 @@ export function graphView(host: GraphHost): GraphView {
     return stepsLeft > 0;
   };
 
+  /**
+   * Draws at the next picture of the screen, once for all that asked before it: a pinch moves two fingers, and
+   * each asks at every picture
+   */
+  let asked = 0;
+  const redraw = (): void => {
+    asked ||= window.requestAnimationFrame(() => {
+      asked = 0;
+      draw();
+    });
+  };
+
   const run = (): void => {
     window.cancelAnimationFrame(frame);
     const tick = (): void => {
@@ -176,6 +188,9 @@ export function graphView(host: GraphHost): GraphView {
         if (!isMoved) {
           fit();
         }
+        // This picture is drawn here: what asked for one has it
+        window.cancelAnimationFrame(asked);
+        asked = 0;
         draw();
         frame = window.requestAnimationFrame(tick);
       }
@@ -209,7 +224,7 @@ export function graphView(host: GraphHost): GraphView {
     offsetY = clientY - box.top - ((clientY - box.top - offsetY) / scale) * next;
     scale = next;
     isMoved = true;
-    draw();
+    redraw();
   };
 
   const pointers = new Map<number, { x: number; y: number }>();
@@ -232,7 +247,7 @@ export function graphView(host: GraphHost): GraphView {
       if (at !== hovered) {
         hovered = at;
         canvas.classList.toggle("is-over-note", at !== -1);
-        draw();
+        redraw();
       }
       return;
     }
@@ -256,7 +271,7 @@ export function graphView(host: GraphHost): GraphView {
         isMoved = true;
       }
     }
-    draw();
+    redraw();
   });
   const release = (event: PointerEvent): void => {
     pointers.delete(event.pointerId);
@@ -276,7 +291,7 @@ export function graphView(host: GraphHost): GraphView {
   canvas.addEventListener("pointerleave", () => {
     if (hovered !== -1 && pointers.size === 0) {
       hovered = -1;
-      draw();
+      redraw();
     }
   });
   canvas.addEventListener(
@@ -324,6 +339,7 @@ export function graphView(host: GraphHost): GraphView {
     stop() {
       stepsLeft = 0;
       window.cancelAnimationFrame(frame);
+      window.cancelAnimationFrame(asked);
       resized.disconnect();
     },
   };

@@ -1,6 +1,6 @@
 import { readNoteAddress, type NotePage } from "../site-format.ts";
 import { el } from "./dom.ts";
-import { findHeading, noteBlocks } from "./note.ts";
+import { findHeading, noteBlocks, noteNodes } from "./note.ts";
 
 export interface PreviewHost {
   /** True for a note of the site: only notes have a preview */
@@ -45,7 +45,7 @@ export function watchPreviews(root: HTMLElement, host: PreviewHost): void {
     popover?.remove();
     const view = el("div", { cls: "markdown-preview-view markdown-rendered" });
     // The window shows a part of the note: its pictures are fetched as they come into sight
-    view.append(...noteBlocks(page.html, true));
+    view.append(...noteBlocks(noteNodes(page.html, true)));
     host.dress(view);
     const mine = el("div", { cls: "popover hover-popover v2s-popover" }, [
       el("div", { cls: "markdown-embed is-loaded" }, [el("div", { cls: "markdown-embed-content" }, [view])]),

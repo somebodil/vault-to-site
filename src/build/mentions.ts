@@ -38,7 +38,7 @@ function nameOf(path: string): string {
 const LATIN = /[0-9a-z\u00c0-\u024f]/i;
 
 /** Looks through the pages for names, one page at a time, so that the words of all pages need not be kept */
-export interface MentionFinder {
+interface MentionFinder {
   /** Looks through the words of one page */
   add(path: string, text: string): void;
   /** What was found so far */
@@ -79,7 +79,12 @@ export function mentionFinder(keptOut: readonly string[]): MentionFinder {
     if (!entry.shapes.some((shape) => shape.lead === first.index && shape.length === name.length)) {
       entry.shapes.push({ lead: first.index, length: name.length });
     }
-    entry.paths.set(name, [...(entry.paths.get(name) ?? []), path]);
+    const paths = entry.paths.get(name);
+    if (paths === undefined) {
+      entry.paths.set(name, [path]);
+    } else {
+      paths.push(path);
+    }
   }
   /** The lengths the first words of the names have: a word of the text is looked up with its starts of these lengths */
   const lengths = [...new Set([...byFirstWord.keys()].map((word) => word.length))].sort((a, b) => a - b);

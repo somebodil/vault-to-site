@@ -13,14 +13,8 @@ export interface SearchHost {
    * loaded, and null when all of them are there.
    */
   load(): Promise<void> | null;
-  /** Opens a note, and shows what was found in it when that is given */
-  go(id: string, find: Found | null): void;
-}
-
-/** What a search found in a note: the words that fit, and the line of the row they stand in */
-export interface Found {
-  text: string;
-  line: string;
+  /** Opens a note, at the line that was found in it when that is given */
+  go(id: string, line: number | null): void;
 }
 
 export interface Search {
@@ -139,7 +133,8 @@ export function createSearch(host: SearchHost): Search {
               el("span", { cls: "suggestion-highlight", text: found }),
               document.createTextNode(line.text.slice(line.end)),
             ]);
-            row(titleOf(path), snippet, () => host.go(hay.id, { text: found, line: line.text }));
+            // A property, after the lines of the note, is shown above them: the note opens at its top
+            row(titleOf(path), snippet, () => host.go(hay.id, line.line <= hay.lines ? line.line : null));
             shown++;
           }
         }
@@ -154,7 +149,8 @@ export function createSearch(host: SearchHost): Search {
     /** True while what was typed last has not been searched for yet */
     let isBehind = false;
     const catchUp = (): void => {
-      if (isBehind) {
+      // Not for a search that was closed meanwhile: it would look through all the texts for nothing
+      if (isBehind && modal === mine) {
         window.clearTimeout(timer);
         isBehind = false;
         draw();

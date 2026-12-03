@@ -12,7 +12,7 @@ describe("dataDocument", () => {
   it("holds the data as JSON that reads back the same", () => {
     const page: NotePage = { html: '<p>a &amp; b</p><pre><code>if (a < b) {}</code></pre>', props: [["tags", ["x"], "tags"]], h: [[1, "설치 (macOS)"]] };
     assert.deepEqual(JSON.parse(held(dataDocument(page))), page);
-    assert.deepEqual(JSON.parse(held(dataDocument([["abc", "line two"]]))), [["abc", "line two"]]);
+    assert.deepEqual(JSON.parse(held(dataDocument([["abc", "line two", 1]]))), [["abc", "line two", 1]]);
   });
 
   it("has no sign in the JSON that could end the element it is in", () => {

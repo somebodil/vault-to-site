@@ -67,6 +67,25 @@ describe("findLines", () => {
     assert.deepEqual(found("and again."), ["and again."]);
   });
 
+  it("gives the number of each line, counting the empty ones", () => {
+    assert.deepEqual(
+      findLines("copy", hay, 5).map((hit) => hit.line),
+      [3, 5],
+    );
+    assert.deepEqual(
+      findLines("# setup", hay, 5).map((hit) => hit.line),
+      [1],
+    );
+    assert.deepEqual(
+      findLines("plugin turn", hay, 5).map((hit) => hit.line),
+      [4],
+    );
+    assert.deepEqual(
+      findLines("x", haystack("n", "x\n\n\nx\nx"), 5).map((hit) => hit.line),
+      [1, 4, 5],
+    );
+  });
+
   it("stops at the limit", () => {
     assert.equal(findLines("copy", hay, 1).length, 1);
   });

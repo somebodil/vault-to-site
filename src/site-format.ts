@@ -83,8 +83,13 @@ export interface NotePage {
   h: [level: number, text: string][];
 }
 
-/** A part of the text to search in: the id of a note and its text */
-export type SearchPart = [id: string, text: string][];
+/**
+ * A part of the text to search in: the id of a note, its text, and how many
+ * lines of the text are lines of the note. A line of the text is a line of
+ * the note with the same number (lines.ts). The properties of the note follow
+ * them.
+ */
+export type SearchPart = [id: string, text: string, lines: number][];
 
 /** What the script of the list of what there is, `data/index.js`, calls */
 export interface SiteGlobal {
@@ -113,8 +118,27 @@ export function noteAddress(id: string, heading?: string): string {
   return "#/" + id + (heading === undefined || heading === "" ? "" : "/" + encodeURIComponent(heading));
 }
 
-/** Reads an address that `noteAddress` wrote: the id of the note and the heading, which is empty for the note as a whole */
-export function readNoteAddress(address: string): { id: string; heading: string } {
+/** Lines of a note, by their numbers from 1 (lines.ts): the first and the last, which are the same for one line */
+export type LineSpan = [from: number, to: number];
+
+/**
+ * A link to lines of a note: `#/<id>:L12`, or `#/<id>:L12-L20`. An id is
+ * made of letters, digits and dashes (ids.ts), and a heading after it is
+ * written with `encodeURIComponent`: neither can make this.
+ */
+export function lineAddress(id: string, [from, to]: LineSpan): string {
+  return `#/${id}:L${String(from)}` + (to > from ? `-L${String(to)}` : "");
+}
+
+/** A place in a note: the id of the note, a heading, which is empty for none, and lines, which are null for none */
+export interface NotePlace {
+  id: string;
+  heading: string;
+  lines: LineSpan | null;
+}
+
+/** Reads an address that `noteAddress` or `lineAddress` wrote */
+export function readNoteAddress(address: string): NotePlace {
   const decoded = (text: string): string => {
     try {
       return decodeURIComponent(text);
@@ -122,8 +146,14 @@ export function readNoteAddress(address: string): { id: string; heading: string 
       return text;
     }
   };
-  const [, id = "", ...rest] = address.split("/");
-  return { id: decoded(id), heading: decoded(rest.join("/")) };
+  const [, first = "", ...rest] = address.split("/");
+  const named = /^(.*):L(\d+)(?:-L?(\d+))?$/.exec(first);
+  if (named === null) {
+    return { id: decoded(first), heading: decoded(rest.join("/")), lines: null };
+  }
+  const one = Number(named[2]);
+  const other = named[3] === undefined ? one : Number(named[3]);
+  return { id: decoded(named[1] ?? ""), heading: "", lines: one > 0 && other > 0 ? [Math.min(one, other), Math.max(one, other)] : null };
 }
 
 /** The names of the icons the site takes from Obsidian */
@@ -137,4 +167,7 @@ export const ICON_NAMES = [
   "moon",
   "x",
   "git-fork",
+  "settings",
+  "circle-plus",
+  "rotate-ccw",
 ] as const;

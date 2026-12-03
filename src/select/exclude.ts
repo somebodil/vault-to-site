@@ -5,8 +5,6 @@
 export interface ExcludeRules {
   /** The patterns that could be compiled. They ignore case, and are read as Unicode where they can be. */
   patterns: RegExp[];
-  /** True if a pattern is not a valid regular expression */
-  hasInvalid: boolean;
   /** The patterns that are not a valid regular expression, as they were written */
   invalid: string[];
 }
@@ -75,13 +73,12 @@ function compiled(source: string): RegExp {
 
 /** Compiles an input of paths. Invalid patterns are left out and reported. */
 export function parseExcludeRules(input: string): ExcludeRules {
-  const rules: ExcludeRules = { patterns: [], hasInvalid: false, invalid: [] };
+  const rules: ExcludeRules = { patterns: [], invalid: [] };
   for (const pattern of splitPatterns(input)) {
     try {
       // The same letters can be written in two ways, as one sign or as its parts: both sides are compared in one form
       rules.patterns.push(compiled(pattern.normalize("NFC")));
     } catch {
-      rules.hasInvalid = true;
       rules.invalid.push(pattern);
     }
   }

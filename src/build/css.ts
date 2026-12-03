@@ -10,7 +10,7 @@
  */
 
 /** A rule as it was written: what stands before its block and the text inside the block, or a statement that ends with `;` */
-export interface CssRule {
+interface CssRule {
   prelude: string;
   /** Null for a statement, as `@import "x";` */
   block: string | null;
@@ -145,14 +145,14 @@ export function splitRules(text: string): CssRule[] {
 }
 
 /** Another sheet that a sheet takes in: `@import url("x") screen;` */
-export interface CssImport {
+interface CssImport {
   address: string;
   /** What follows the address: the kind of screen it is for, a layer, a condition */
   rest: string;
 }
 
 /** A sheet in pieces: text, and at the places where they stood, the sheets it takes in */
-export type CssPiece = string | CssImport;
+type CssPiece = string | CssImport;
 
 export interface CssChoice {
   /** True for a rule that is left out, by what stands before its block (its selector) and by the block */

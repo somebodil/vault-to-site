@@ -27,9 +27,9 @@ declare const VIEWER_CSS: string;
 declare const FRAME_JS: string;
 
 /** Called as the build goes on: how much is done, of how much, and what is being worked on */
-export type Progress = (done: number, total: number, label: string) => void;
+type Progress = (done: number, total: number, label: string) => void;
 
-export interface BuildResult {
+interface BuildResult {
   notes: number;
   /** The other files: those the notes use, and those at a path of their own */
   files: number;
@@ -168,21 +168,20 @@ async function build(
   // not while one slow note is waited for. The same vault gives the same parts, whatever order the notes
   // are done in, so that a site kept in a repository changes only where the notes have changed.
   const partCount = Math.ceil(choice.notes.length / NOTES_A_PART);
-  const openParts = new Map<number, { texts: ([string, string] | null)[]; left: number }>();
-  /** Takes what a note gives to the search, or nothing for a note that was passed over */
-  const settle = async (at: number, words: [string, string] | null): Promise<void> => {
+  const openParts = new Map<number, { texts: SearchPart; left: number }>();
+  /** Takes what a note gives to the search */
+  const settle = async (at: number, words: SearchPart[number]): Promise<void> => {
     const number = Math.floor(at / NOTES_A_PART);
     let part = openParts.get(number);
     if (part === undefined) {
       const size = Math.min(NOTES_A_PART, choice.notes.length - number * NOTES_A_PART);
-      part = { texts: new Array<[string, string] | null>(size).fill(null), left: size };
+      part = { texts: new Array<SearchPart[number]>(size), left: size };
       openParts.set(number, part);
     }
     part.texts[at - number * NOTES_A_PART] = words;
     if (--part.left === 0) {
       openParts.delete(number);
-      const full: SearchPart = part.texts.filter((text) => text !== null);
-      await output.text(`data/s/${String(number)}.html`, dataDocument(full));
+      await output.text(`data/s/${String(number)}.html`, dataDocument(part.texts));
     }
   };
   const entries: ([string, NoteEntry] | undefined)[] = [];
@@ -205,10 +204,6 @@ async function build(
 
   const drawNote = async (at: number): Promise<void> => {
     const path = choice.notes[at];
-    if (path === undefined) {
-      await settle(at, null);
-      return;
-    }
     // Null for a note that got another name or was deleted since the list was made. It is not passed over
     // in silence: it is a note that could not be drawn, and has the page that says so.
     const found = app.vault.getAbstractFileByPath(path);
@@ -225,6 +220,7 @@ async function build(
       h: (cache?.headings ?? []).map((heading) => [heading.level, shownWords(heading.heading)]),
     };
     let words = "";
+    let lineCount = 0;
     try {
       if (file === null) {
         throw new Error("It is no longer in the vault.");
@@ -232,6 +228,7 @@ async function build(
       const rendered = await renderNote(file, await app.vault.cachedRead(file), context);
       page.html = rendered.html;
       words = rendered.text;
+      lineCount = rendered.lines;
       if (!rendered.isWhole) {
         unfinished.push(path);
       }
@@ -242,11 +239,12 @@ async function build(
     }
     await output.text(`data/n/${id}.html`, dataDocument(page));
 
-    // The properties are shown above the note, so they are words of the page as well
+    // The properties are shown above the note, so they are words of the page as well. They come after the
+    // lines of the note, so that a line that the search finds there has the number of its line in the note.
     const properties = page.props.map(([key, value]) => `${key}: ${typeof value === "object" ? JSON.stringify(value) : String(value)}`);
-    const text = [...properties, words].join("\n");
+    const text = [words, ...properties].join("\n");
     mentions.add(path, text);
-    await settle(at, [id, text]);
+    await settle(at, [id, text, lineCount]);
     const links = Object.keys(app.metadataCache.resolvedLinks[path] ?? {})
       .map((to) => noteIds.get(to))
       .filter((to): to is string => to !== undefined && to !== id);

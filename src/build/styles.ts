@@ -3,7 +3,7 @@ import { rewriteCss, topRuleCount, type CssChoice } from "./css.ts";
 import { extensionOf, hashOf } from "./ids.ts";
 
 /** The style sheets Obsidian has loaded, as one sheet for the site, and the files that sheet points to */
-export interface CapturedStyles {
+interface CapturedStyles {
   css: string;
   /** Fonts and pictures of the sheets: the name in the site, next to the sheet, and the content */
   resources: { name: string; bytes: ArrayBuffer }[];
@@ -167,21 +167,21 @@ export async function captureStyles(doc: Document, namesKeptOut: (text: string) 
     parts.push(media === "" || media === "all" ? css : `@media ${media}{\n${css}}\n`);
   }
 
-  for (const [address, name] of wanted) {
-    try {
-      // The address is a file that Obsidian serves to its own page, such as a font of the app.
-      // `requestUrl` is for the web and cannot reach it.
-      const response = await doc.defaultView?.fetch(address);
-      if (response === undefined) {
-        continue;
+  // All at once, and kept in the order they were asked for: the same build writes the same files
+  const fetched = await Promise.all(
+    [...wanted].map(async ([address, name]) => {
+      try {
+        // The address is a file that Obsidian serves to its own page, such as a font of the app.
+        // `requestUrl` is for the web and cannot reach it.
+        const response = await doc.defaultView?.fetch(address);
+        return response?.ok === true ? { name, bytes: await response.arrayBuffer() } : null;
+      } catch {
+        // Without the file the site falls back to another font
+        return null;
       }
-      if (response.ok) {
-        resources.push({ name, bytes: await response.arrayBuffer() });
-      }
-    } catch {
-      // Without the file the site falls back to another font
-    }
-  }
+    }),
+  );
+  resources.push(...fetched.filter((file) => file !== null));
   return { css: [...new Set(imports), ...parts].join("\n"), resources };
 }
 

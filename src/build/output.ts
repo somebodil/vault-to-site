@@ -1,5 +1,6 @@
 import type { DataAdapter } from "obsidian";
 import { sitePath } from "../select/extra.ts";
+import { nameOf, parentOf } from "../select/ticks.ts";
 import { readFirst, ZipWriter } from "./zip.ts";
 
 /** A file in a site that says the plugin made it */
@@ -233,13 +234,8 @@ function hasDotPart(path: string): boolean {
   return path.split("/").some((part) => part === "." || part === "..");
 }
 
-function folderOf(path: string): string {
-  return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-}
-
-function nameOf(path: string): string {
-  return path.slice(path.lastIndexOf("/") + 1);
-}
+/** The folder a path is in, the root folder as well */
+const folderOf = (path: string): string => parentOf(path) ?? "";
 
 /**
  * A site as a folder.
