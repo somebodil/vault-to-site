@@ -22,8 +22,8 @@ export function markerText(version: string, extra: readonly string[]): string {
 /**
  * What a marker says, or null for a file that is not a marker of this plugin.
  *
- * A file that only has the name of the marker is not one. The settings of a
- * run by a program are kept under the same name, at the top of a vault: by
+ * A file that only has the name of the marker is not one. Settings written for
+ * a build with no dialog may be kept under the same name, at the top of a vault: by
  * the name alone, that vault would pass for a site, and a build would take
  * away the folders in it that have the names of the folders of a site.
  */

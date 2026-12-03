@@ -184,7 +184,7 @@ describe("the marker", () => {
   });
 
   it("is none when it does not say that this plugin wrote it", () => {
-    // The settings of a run by a program have the name of the marker
+    // Settings written for a build with no dialog have the name of the marker
     assert.equal(readMarker('{"ticks": {"on": [""]}, "only": "publish: true", "format": "folder", "folder": "_site"}'), null);
     for (const text of ["", "\u0000\u0000", "not JSON", "null", "[]", '"vault-to-site"', "{}", '{"plugin": "another"}', '{"plugin": ["vault-to-site"]}', '{"version": "0.1.0"}']) {
       assert.equal(readMarker(text), null, text);

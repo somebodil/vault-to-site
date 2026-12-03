@@ -1,7 +1,7 @@
 import { normalizePath, Plugin, TFolder } from "obsidian";
 import { isAtOrUnder } from "./select/ticks.ts";
 import { followRename, readSettings, type Settings, DEFAULT_SETTINGS } from "./settings.ts";
-import { buildForProgram } from "./build/program.ts";
+import { buildSaved } from "./build/saved.ts";
 import { BuildModal } from "./ui/build-modal.ts";
 
 const ICON = "book-open-check";
@@ -12,7 +12,7 @@ export default class VaultToSitePlugin extends Plugin {
   private dialog: BuildModal | null = null;
   /** The paths that something was deleted from since the plugin was turned on, and that are still empty */
   private readonly gone = new Set<string>();
-  /** Stops a build a program has started, which has no dialog to stop it from. Set when the plugin is turned off. */
+  /** Stops a build with the saved settings, which has no dialog to stop it from. Set when the plugin is turned off. */
   private readonly stop = { now: false };
 
   override async onload(): Promise<void> {
@@ -27,14 +27,9 @@ export default class VaultToSitePlugin extends Plugin {
       });
       this.dialog.open();
     };
-    // A program that runs the command has nobody to look at a dialog: the site is built at once, with the settings the run is given
-    const build = (): void =>
-      void buildForProgram(this.app, this.config, this.manifest.version, this.stop).then((built) => {
-        if (!built) {
-          open();
-        }
-      });
-    this.addCommand({ id: "build", name: "Build a site", icon: ICON, callback: build });
+    this.addCommand({ id: "build", name: "Build a site", icon: ICON, callback: open });
+    // With nobody to look at a dialog, as on a server after every push: the site is built at once, with the saved settings
+    this.addCommand({ id: "build-saved", name: "Build a site with the saved settings", icon: ICON, callback: () => void this.buildSaved() });
     this.addRibbonIcon(ICON, "Build a site", open);
 
     // What is ticked is kept by path. A folder or file that gets another name is followed.
@@ -83,6 +78,15 @@ export default class VaultToSitePlugin extends Plugin {
   /** Called by Obsidian when data.json is changed by something else: a sync, a version control tool, an editor */
   override async onExternalSettingsChange(): Promise<void> {
     await this.readData();
+  }
+
+  /** Reads the settings as they are saved now, so that what was written there for this build is what it goes by */
+  private async buildSaved(): Promise<void> {
+    const saved: unknown = await this.loadData();
+    await buildSaved(this.app, saved ?? {}, this.manifest.version, async (salt) => {
+      this.config.salt = salt;
+      await this.saveData(this.config);
+    }, this.stop);
   }
 
   private async readData(): Promise<void> {

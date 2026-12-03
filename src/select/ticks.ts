@@ -36,8 +36,8 @@ export function isAtOrUnder(path: string, folder: string): boolean {
 
 /**
  * Answers for many paths with the lists read once. A path that is in both
- * lists is left out: the lists of a run by a program are written by hand, and
- * what is left out wins.
+ * lists is left out: the lists of settings written for a build with no dialog
+ * are written by hand, and what is left out wins.
  */
 export function ticker(ticks: Ticks): (path: string) => boolean {
   const on = new Set(ticks.on);

@@ -115,7 +115,7 @@ const GIVEN_TEXTS: readonly string[] = ["exclude", "include", "properties", "onl
 const GIVEN_PATHS: readonly string[] = ["zip", "folder"];
 
 /**
- * What is wrong with the settings a run by a program was given, said for the
+ * What is wrong with the settings of a build with no dialog, said for the
  * one who wrote them: nothing when every one of them is a setting, and of
  * the kind that is read.
  *
@@ -152,14 +152,14 @@ export function givenProblems(given: Record<string, unknown>): string[] {
         problems.push('"format" has to be "zip" or "folder".');
       }
     } else {
-      problems.push(`"${key}" is not a setting: a run takes ticks, exclude, include, properties, only, extra, format, zip, folder, password and salt.`);
+      problems.push(`"${key}" is not a setting: the settings are ticks, exclude, include, properties, only, extra, format, zip, folder, password and salt.`);
     }
   }
   return problems;
 }
 
 /**
- * The ticks a run by a program was given, each path in the form the vault
+ * The ticks of a build with no dialog, each path in the form the vault
  * has its paths in, and what is wrong with them: a path that is no folder
  * and no file of the vault.
  *

@@ -54,7 +54,7 @@ describe("givenProblems", () => {
 
   it("names a key that is not a setting", () => {
     assert.deepEqual(givenProblems({ exlude: "^Private/", ticks: { on: [""] } }), [
-      '"exlude" is not a setting: a run takes ticks, exclude, include, properties, only, extra, format, zip, folder, password and salt.',
+      '"exlude" is not a setting: the settings are ticks, exclude, include, properties, only, extra, format, zip, folder, password and salt.',
     ]);
     assert.deepEqual(givenProblems({ ticks: { on: [""], of: ["Private"] } }), ['"ticks.of" is not a setting: "ticks" has the lists "on" and "off".']);
   });
