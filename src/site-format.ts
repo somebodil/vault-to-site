@@ -170,4 +170,8 @@ export const ICON_NAMES = [
   "settings",
   "circle-plus",
   "rotate-ccw",
+  "file-search",
+  "case-sensitive",
+  "regex",
+  "ban",
 ] as const;

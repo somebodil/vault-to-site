@@ -19,7 +19,8 @@ export interface Hotkey {
  * and a bracket a browser goes to another tab.
  */
 export const ACTIONS = {
-  search: { name: "Search", defaults: [{ modifiers: ["Mod", "Shift"], key: "F" }] as Hotkey[] },
+  files: { name: "Go to file", defaults: [{ modifiers: ["Mod", "Shift"], key: "P" }] as Hotkey[] },
+  find: { name: "Find in files", defaults: [{ modifiers: ["Mod", "Shift"], key: "F" }] as Hotkey[] },
   left: { name: "Toggle left sidebar", defaults: [{ modifiers: ["Ctrl", "Shift"], key: "[" }] as Hotkey[] },
   right: { name: "Toggle right sidebar", defaults: [{ modifiers: ["Ctrl", "Shift"], key: "]" }] as Hotkey[] },
 };
@@ -159,6 +160,9 @@ function isHotkey(value: unknown): value is Hotkey {
   );
 }
 
+/** The name the keys of the search were kept under before it became Go to file and Find in files */
+const OLD_SEARCH = "search";
+
 /**
  * The keys of each action from what the browser kept (`writeHotkeys`), as
  * this system presses them: an action that is not there, or that is not
@@ -171,9 +175,11 @@ export function readHotkeys(saved: string | null, isMac: boolean): Hotkeys {
   } catch {
     // Read as nothing kept
   }
+  const byAction = typeof kept === "object" && kept !== null ? (kept as Record<string, unknown>) : {};
   const hotkeys = {} as Hotkeys;
   for (const action of Object.keys(ACTIONS) as Action[]) {
-    const own: unknown = typeof kept === "object" && kept !== null ? (kept as Record<string, unknown>)[action] : undefined;
+    // Before 0.2.2 one search found names and text, and its keys were kept as `search`: Find in files has them now
+    const own: unknown = action === "find" && !(action in byAction) ? byAction[OLD_SEARCH] : byAction[action];
     hotkeys[action] = Array.isArray(own) && own.every(isHotkey) ? own.map((hotkey) => forSystem(hotkey, isMac)) : defaultsOf(action, isMac);
   }
   return hotkeys;

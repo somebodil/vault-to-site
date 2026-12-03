@@ -364,12 +364,236 @@ video.v2s-left-out {
   overflow-y: auto;
 }
 
-/* ---- Search ---- */
+/* ---- Go to file and Find in files (prompt.ts) ---- */
 
 .v2s-modal .suggestion-note {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/*
+ * Find in files: the matching lines, and under them the note around the
+ * selected one. It is wider than Go to file, and as high as both need.
+ */
+.v2s-find.prompt {
+  width: min(900px, 92vw);
+  max-width: none;
+  max-height: 88dvh;
+}
+
+/* The switches for how the query is taken, in its input. One that is on has the accent color. */
+.v2s-find .prompt-input-container {
+  position: relative;
+}
+
+.v2s-switches {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-end: var(--size-4-4, 16px);
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-1, 2px);
+}
+
+.v2s-switch {
+  --icon-size: var(--icon-s, 16px);
+}
+
+.v2s-switch.is-active,
+.v2s-switch.is-active:hover {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.v2s-find .prompt-input-container input.prompt-input,
+.v2s-find .prompt-input-container input.prompt-input:not(:placeholder-shown) {
+  padding-inline-end: calc(var(--size-4-4, 16px) + 64px);
+}
+
+/* A regular expression that is not valid, and a path pattern that is not */
+.v2s-find input.is-invalid {
+  color: var(--text-error);
+}
+
+/* The row under the query: the paths to leave out, and how many lines were found */
+.v2s-find-status {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2, 8px);
+  padding: var(--size-2-2, 4px) var(--size-4-4, 16px);
+  border-top: 1px solid var(--background-modifier-border);
+  border-bottom: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+  color: var(--text-muted);
+}
+
+.v2s-find-icon {
+  --icon-size: var(--icon-s, 16px);
+  display: inline-flex;
+}
+
+.v2s-find-status input.v2s-exclude,
+.v2s-find-status input.v2s-exclude:hover,
+.v2s-find-status input.v2s-exclude:focus {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: var(--size-2-1, 2px) var(--size-2-2, 4px);
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+}
+
+.v2s-find-status input.v2s-exclude:not(.is-invalid) {
+  color: var(--text-normal);
+}
+
+.v2s-find-status input.v2s-exclude::placeholder {
+  color: var(--text-faint);
+}
+
+.v2s-count {
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Some notes could not be loaded: the count is of the others */
+.v2s-count.is-partial {
+  color: var(--text-error);
+}
+
+.v2s-find-body {
+  display: flex;
+  flex-direction: column;
+  height: min(64dvh, 720px);
+  min-height: 0;
+}
+
+.v2s-find-body > .prompt-results {
+  flex: 0 1 40%;
+  min-height: 80px;
+  max-height: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.v2s-find .suggestion-item {
+  font-size: var(--font-ui-small);
+}
+
+/* A matching line, then its note and number. The line keeps at least half of the row. */
+.v2s-find .suggestion-content {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.v2s-find .suggestion-aux {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+
+.v2s-find-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v2s-location {
+  display: flex;
+  min-width: 0;
+}
+
+.v2s-location-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v2s-location-line {
+  flex: none;
+}
+
+/* What the query matches: the color Obsidian gives highlighted text */
+.v2s-hit {
+  border-radius: 2px;
+  background-color: var(--text-highlight-bg, rgba(255, 208, 0, 0.4));
+}
+
+.v2s-preview {
+  display: flex;
+  flex: 1 1 60%;
+  flex-direction: column;
+  min-height: 80px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.v2s-preview-path {
+  padding: var(--size-2-3, 6px) var(--size-4-3, 12px);
+  border-bottom: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v2s-preview-lines {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+  background-color: var(--background-primary);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal, 1.5);
+}
+
+.v2s-preview-line {
+  display: flex;
+  padding-inline-end: var(--size-4-3, 12px);
+}
+
+.v2s-preview-line.is-match {
+  background-color: var(--background-modifier-hover);
+}
+
+.v2s-preview-number {
+  flex: 0 0 3.5em;
+  margin-inline-end: var(--size-4-2, 8px);
+  padding-inline-end: var(--size-4-2, 8px);
+  border-inline-end: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  user-select: none;
+}
+
+.v2s-preview-line.is-match .v2s-preview-number {
+  color: var(--text-muted);
+}
+
+.v2s-preview-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* A phone has no room for the preview, and no key that moves the selection: a tap opens a result */
+.is-phone .v2s-preview {
+  display: none;
+}
+
+.is-phone .v2s-find-body > .prompt-results {
+  flex: 1 1 0;
 }
 
 /*

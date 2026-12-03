@@ -119,11 +119,27 @@ describe("readHotkeys and writeHotkeys", () => {
   it("keep only what the reader changed, and read it back", () => {
     for (const isMac of [true, false]) {
       // No key at all is a choice too
-      const changed: Hotkeys = { search: [{ modifiers: ["Mod"], key: "K" }], left: defaultsOf("left", isMac), right: [] };
-      assert.equal(writeHotkeys(changed, isMac), '{"search":[{"modifiers":["Mod"],"key":"K"}],"right":[]}');
+      const changed: Hotkeys = { files: defaultsOf("files", isMac), find: [{ modifiers: ["Mod"], key: "K" }], left: defaultsOf("left", isMac), right: [] };
+      assert.equal(writeHotkeys(changed, isMac), '{"find":[{"modifiers":["Mod"],"key":"K"}],"right":[]}');
       assert.deepEqual(readHotkeys(writeHotkeys(changed, isMac), isMac), changed);
       assert.equal(writeHotkeys(readHotkeys(null, isMac), isMac), "{}");
     }
+  });
+
+  it("give Find in files the keys that were kept for the search before 0.2.2, unless it has its own", () => {
+    const own: Hotkey[] = [{ modifiers: ["Alt"], key: "S" }];
+    const old = readHotkeys(JSON.stringify({ search: own }), true);
+    assert.deepEqual(old.find, own);
+    assert.deepEqual(old.files, defaultsOf("files", true));
+    assert.equal(writeHotkeys(old, true), JSON.stringify({ find: own }));
+    assert.deepEqual(readHotkeys(JSON.stringify({ search: own, find: [] }), true).find, []);
+  });
+
+  it("have Go to file on P and Find in files on F, with Cmd on a Mac and Ctrl elsewhere", () => {
+    assert.equal(hotkeyText(defaultsOf("files", true)[0] ?? search, true), "⇧⌘P");
+    assert.equal(hotkeyText(defaultsOf("find", true)[0] ?? search, true), "⇧⌘F");
+    assert.equal(hotkeyText(defaultsOf("files", false)[0] ?? search, false), "Ctrl + Shift + P");
+    assert.equal(hotkeyText(defaultsOf("find", false)[0] ?? search, false), "Ctrl + Shift + F");
   });
 
   it("take a default pressed again on the same system as the default", () => {

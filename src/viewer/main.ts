@@ -1,15 +1,17 @@
 import { noteLines } from "../lines.ts";
 import { fileAddress, lineAddress, readNoteAddress, type NotePage, type NotePlace, type SearchPart, type SiteGlobal, type SiteIndex } from "../site-format.ts";
 import { el, iconButton, kept, loadData, setIcon } from "./dom.ts";
-import { haystack, missingParts, type Haystack } from "./find.ts";
+import { missingParts, type Haystack } from "./find.ts";
+import { createFind } from "./find-in-files.ts";
 import { addFolding, foldCallout, openCallouts, unfoldFor } from "./fold.ts";
+import { createGoToFile } from "./go-to-file.ts";
 import { graphView } from "./graph.ts";
 import { dressEmbeds, dressLists, dressPdfs } from "./dress.ts";
 import { ACTIONS, defaultsOf, hotkeyOf, isTyped, readHotkeys, sameHotkey, writeHotkeys, type Action, type Hotkey } from "./hotkeys.ts";
 import { lineView } from "./line-view.ts";
 import { copyText, fileView, findHeading, noteBlocks, noteNodes, noteOfAddress, propertiesView, sameAddress, titleOf } from "./note.ts";
 import { watchPreviews } from "./preview.ts";
-import { createSearch } from "./search.ts";
+import { closePrompt } from "./prompt.ts";
 import { openSettings } from "./settings.ts";
 import { watchSwipe, type Side } from "./swipe.ts";
 import { buildTree, homeNote, treeView } from "./tree.ts";
@@ -36,8 +38,8 @@ const pages = new Map<string, NotePage>();
 const MOST_PAGES = 60;
 /** The texts to search in, as they arrive: each part at its number, in whatever order they come */
 const textParts: Haystack[][] = [];
-/** The same texts in the order of the parts. Made again when a part arrives, not at every key. */
-let texts: Haystack[] = [];
+/** The parts that could not be loaded the last time they were asked for: a search goes on without them */
+const failedParts = new Set<number>();
 /** How many parts of the text to search in are loaded at a time: each is a frame, a page of its own, while it loads */
 const PARTS_AT_A_TIME = 6;
 
@@ -68,9 +70,7 @@ function keepSearchPart(part: number, data: unknown): void {
   const entries = (data as unknown[]).filter(
     (entry): entry is SearchPart[number] => Array.isArray(entry) && typeof entry[0] === "string" && typeof entry[1] === "string" && typeof entry[2] === "number",
   );
-  textParts[part] = entries.map(([id, text, lines]) => haystack(id, text, lines));
-  // In the order of their numbers, whichever came first: a search finds the same lines first every time
-  texts = textParts.flat();
+  textParts[part] = entries.map(([id, text, lines]) => ({ id, text, lines }));
 }
 
 /** The notes that are being loaded, so that one note is asked for once */
@@ -128,6 +128,7 @@ function start(index: SiteIndex): void {
 
   /** The id of the note that is shown, or empty */
   let current = "";
+  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
 
   // ---- What is worked out once for the whole site ----
   const root = buildTree(index);
@@ -151,20 +152,43 @@ function start(index: SiteIndex): void {
       }
     }
   }
-  let searchLoading: Promise<void> | null = null;
-  const search = createSearch({
+  /** Opens a note, at a line of it or at its top: in this tab, or in a new one */
+  const goToNote = (id: string, line: number | null, newTab: boolean): void => {
+    const address = line === null ? "#/" + id : lineAddress(id, [line, line]);
+    if (newTab) {
+      window.open(new URL(address, window.location.href).href, "_blank", "noopener");
+      return;
+    }
+    // The browser tells nothing of the address it has already
+    if (sameAddress(address, window.location.hash)) {
+      void show(readNoteAddress(address));
+      return;
+    }
+    window.location.hash = address;
+  };
+  const goToFile = createGoToFile({ index, isMac, go: (id, newTab) => goToNote(id, null, newTab) });
+  /** What is told when a part of the text arrives, or could not be loaded, while the parts are being asked for */
+  let onPart: (() => void)[] | null = null;
+  const find = createFind({
     index,
-    texts: () => texts,
-    load() {
-      if (searchLoading !== null) {
-        return searchLoading;
+    icons,
+    isMac,
+    partOf: (part) => textParts[part] ?? (failedParts.has(part) ? null : undefined),
+    load(arrived) {
+      if (onPart !== null) {
+        onPart.push(arrived);
+        return;
       }
+      // A part that could not be loaded before is asked for again
+      failedParts.clear();
       const missing = missingParts(textParts, index.searchParts);
       if (missing.length === 0) {
-        return null;
+        return;
       }
-      // A few at a time, in the order of their numbers. Each part is waited for by itself: one that cannot be
-      // loaded does not end the wait for the others.
+      const told = [arrived];
+      onPart = told;
+      // A few at a time, in the order of their numbers: a search goes through them in that order. Each part
+      // is waited for by itself: one that cannot be loaded does not end the wait for the others.
       const next = (): Promise<void> => {
         const part = missing.shift();
         if (part === undefined) {
@@ -175,24 +199,19 @@ function start(index: SiteIndex): void {
             (data) => keepSearchPart(part, data),
             () => undefined,
           )
+          .then(() => {
+            if (textParts[part] === undefined) {
+              failedParts.add(part);
+            }
+            told.forEach((tell) => tell());
+          })
           .then(next);
       };
-      const asked = Promise.all(Array.from({ length: Math.min(PARTS_AT_A_TIME, missing.length) }, next)).then(() => {
-        // Over, whether all of them arrived or not: a part that did not is asked for again when the search is opened the next time
-        searchLoading = null;
+      void Promise.all(Array.from({ length: Math.min(PARTS_AT_A_TIME, missing.length) }, next)).then(() => {
+        onPart = null;
       });
-      searchLoading = asked;
-      return asked;
     },
-    go(id, line) {
-      const address = line === null ? "#/" + id : lineAddress(id, [line, line]);
-      // The browser tells nothing of the address it has already
-      if (sameAddress(address, window.location.hash)) {
-        void show(readNoteAddress(address));
-        return;
-      }
-      window.location.hash = address;
-    },
+    go: goToNote,
   });
 
   // ---- Frame ----
@@ -261,7 +280,6 @@ function start(index: SiteIndex): void {
   let picked = false;
 
   // ---- What the reader sets, kept by the browser: the keys ----
-  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
   let hotkeys = readHotkeys(kept.get("hotkeys"), isMac);
   const settingsHost = {
     icons,
@@ -332,7 +350,7 @@ function start(index: SiteIndex): void {
   };
 
   const left = el("div", { cls: "v2s-left" }, [
-    el("div", { cls: "v2s-left-top" }, [el("div", { cls: "v2s-vault-name", text: index.name }), iconButton(icons, "search", "Search", () => search.open("")), themeButton]),
+    el("div", { cls: "v2s-left-top" }, [el("div", { cls: "v2s-vault-name", text: index.name }), iconButton(icons, "file-search", "Go to file", goToFile.open), themeButton]),
     tree.el,
     el("div", { cls: "v2s-left-bottom" }, [iconButton(icons, "settings", "Settings", () => openSettings(settingsHost))]),
   ]);
@@ -349,7 +367,7 @@ function start(index: SiteIndex): void {
       iconButton(icons, "sidebar-left", "Files", () => toggle("left")),
       el("div", { cls: "view-header-title-container mod-at-start" }, [titleParent, title]),
       el("div", { cls: "view-actions" }, [
-        iconButton(icons, "search", "Search", () => search.open("")),
+        iconButton(icons, "search", "Find in files", () => find.open()),
         iconButton(icons, "git-fork", "Graph of the site", openGraph),
         iconButton(icons, "sidebar-right", "Outline and backlinks", () => toggle("right")),
       ]),
@@ -661,7 +679,7 @@ function start(index: SiteIndex): void {
     }
     const tag = target.closest("[data-v2s-tag]");
     if (tag !== null) {
-      search.open(tag.getAttribute("data-v2s-tag") ?? "");
+      find.open(tag.getAttribute("data-v2s-tag") ?? "");
       return;
     }
     const copy = target.closest(".copy-code-button");
@@ -765,13 +783,14 @@ function start(index: SiteIndex): void {
 
   /** What the keys of each action start (hotkeys.ts): the same as its button */
   const run: Record<Action, () => void> = {
-    search: () => search.open(""),
+    files: goToFile.open,
+    find: () => find.open(),
     left: () => toggle("left"),
     right: () => toggle("right"),
   };
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      search.close();
+      closePrompt();
       return;
     }
     const pressed = hotkeyOf(event, isMac);
