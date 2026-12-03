@@ -9,11 +9,8 @@ function index(notes: Record<string, string>, files: Record<string, string> = {}
     notes: Object.fromEntries(Object.entries(notes).map(([id, p]) => [id, { p, l: [] }])),
     files: Object.fromEntries(Object.entries(files).map(([id, p]) => [id, { p, a: "assets/" + id }])),
     searchParts: 0,
-    theme: "light",
     inlineTitle: true,
-  viewClass: "",
-    bodyStyle: "",
-    system: "mod-linux",
+    viewClass: "",
     icons: {},
   };
 }

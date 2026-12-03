@@ -96,6 +96,15 @@ export const kept = {
   },
 };
 
+/** Dark or light: as the reader chose it on this device, or else as the device is set */
+export function chosenTheme(): "dark" | "light" {
+  const chosen = kept.get("theme");
+  if (chosen === "dark" || chosen === "light") {
+    return chosen;
+  }
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
 /** How long a frame of the data is waited for after it has loaded, for what it hands over: a missing file loads as well, as a page of the browser that says so */
 const SAY_AFTER_LOAD = 1000;
 /**

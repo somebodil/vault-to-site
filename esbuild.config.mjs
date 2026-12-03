@@ -38,6 +38,8 @@ const context = await esbuild.context({
     VIEWER_JS: JSON.stringify(viewer),
     FRAME_JS: JSON.stringify(frame),
     VIEWER_CSS: JSON.stringify(readFileSync("src/viewer/viewer.css", "utf8")),
+    // What the site is made of, with the licenses of the parts that are not the plugin's: app/LICENSES.txt
+    LICENSES_TXT: JSON.stringify(readFileSync("src/viewer/LICENSES.txt", "utf8")),
   },
   minify: production,
   sourcemap: production ? false : "inline",

@@ -3,7 +3,7 @@ import { el, iconNodes } from "./dom.ts";
 /**
  * Gives the lists of a note what the reading view of Obsidian gives them
  * after it has drawn a note: a mark of its own before every item of a list
- * with bullets, which the style sheets of Obsidian draw the bullet with, and
+ * with bullets (the sheet of the site leaves the bullet to the browser), and
  * a triangle before an item that has a list inside it, which folds that
  * list. Obsidian draws a note for the build without them.
  */

@@ -1,33 +1,284 @@
 /*
- * The frame of the site. The look of everything inside it comes from the
- * style sheets copied from Obsidian (app/obsidian.css): this sheet only puts
- * the three columns in place and adds what Obsidian does with script.
+ * The look of the site: all of it is here, written for the site. No style
+ * sheet of Obsidian, of a theme or of another plugin is copied into the site.
+ * The one other sheet a site has is that of the formulas (app/math.css), which
+ * MathJax wrote when it drew them (app/LICENSES.txt).
+ *
+ * The class names of the page are those of the reading view of Obsidian:
+ * Obsidian drew the notes with them, and the script of the site uses them
+ * for what it does (folding, outlines, search). They are names, not a look.
  */
 
-body.v2s {
+/* ---- Colors and type, light and dark ---- */
+
+.theme-light {
+  color-scheme: light;
+  --v2s-bg: #ffffff;
+  --v2s-bg-side: #f5f5f7;
+  --v2s-bg-raised: #ffffff;
+  --v2s-bg-grouped: #f2f2f7;
+  --v2s-bg-glass: rgba(255, 255, 255, 0.78);
+  --v2s-bg-glass-strong: rgba(250, 250, 252, 0.9);
+  --v2s-fill: rgba(120, 120, 128, 0.12);
+  --v2s-fill-strong: rgba(120, 120, 128, 0.2);
+  --v2s-fill-soft: rgba(120, 120, 128, 0.08);
+  --v2s-text: #1d1d1f;
+  --v2s-text-2: #6e6e73;
+  --v2s-text-3: #8e8e93;
+  --v2s-line: rgba(60, 60, 67, 0.16);
+  --v2s-line-strong: rgba(60, 60, 67, 0.29);
+  --v2s-accent: #007aff;
+  --v2s-link: #0066cc;
+  --v2s-accent-soft: rgba(0, 122, 255, 0.12);
+  --v2s-mark: rgba(255, 204, 0, 0.38);
+  --v2s-code-bg: #f5f5f7;
+  --v2s-switch-off: #e9e9eb;
+  --v2s-dim: rgba(0, 0, 0, 0.24);
+  --v2s-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 28px rgba(0, 0, 0, 0.08);
+  --v2s-shadow-float: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --v2s-red: #ff3b30;
+  --v2s-orange: #ff9500;
+  --v2s-yellow: #ffcc00;
+  --v2s-green: #34c759;
+  --v2s-mint: #00c7be;
+  --v2s-teal: #30b0c7;
+  --v2s-cyan: #32ade6;
+  --v2s-blue: #007aff;
+  --v2s-indigo: #5856d6;
+  --v2s-purple: #af52de;
+  --v2s-pink: #ff2d55;
+  --v2s-gray: #8e8e93;
+  /* Code, as an editor for the Mac colors it */
+  --v2s-code-keyword: #9b2393;
+  --v2s-code-string: #c41a16;
+  --v2s-code-number: #1c00cf;
+  --v2s-code-comment: #5d6c79;
+  --v2s-code-function: #326d74;
+  --v2s-code-type: #3900a0;
+  --v2s-code-builtin: #6c36a9;
+  --v2s-code-property: #0f68a0;
+  --v2s-code-tag: #0b4f79;
+  --v2s-code-attribute: #815f03;
+  --v2s-code-special: #643820;
+  /* The graphs of the site (graph.ts) */
+  --v2s-graph-node: #8e8e93;
+  --v2s-graph-focus: #007aff;
+  --v2s-graph-line: #d1d1d6;
+  --v2s-graph-text: #1d1d1f;
+}
+
+.theme-dark {
+  color-scheme: dark;
+  --v2s-bg: #1c1c1e;
+  --v2s-bg-side: #232325;
+  --v2s-bg-raised: #2c2c2e;
+  --v2s-bg-grouped: #1c1c1e;
+  --v2s-bg-glass: rgba(28, 28, 30, 0.78);
+  --v2s-bg-glass-strong: rgba(40, 40, 42, 0.9);
+  --v2s-fill: rgba(118, 118, 128, 0.24);
+  --v2s-fill-strong: rgba(118, 118, 128, 0.34);
+  --v2s-fill-soft: rgba(118, 118, 128, 0.16);
+  --v2s-text: #f5f5f7;
+  --v2s-text-2: #a1a1a6;
+  --v2s-text-3: #7c7c82;
+  --v2s-line: rgba(84, 84, 88, 0.6);
+  --v2s-line-strong: rgba(110, 110, 115, 0.8);
+  --v2s-accent: #0a84ff;
+  --v2s-link: #2997ff;
+  --v2s-accent-soft: rgba(10, 132, 255, 0.2);
+  --v2s-mark: rgba(255, 214, 10, 0.3);
+  --v2s-code-bg: #2c2c2e;
+  --v2s-switch-off: #39393d;
+  --v2s-dim: rgba(0, 0, 0, 0.5);
+  --v2s-shadow-card: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 8px 28px rgba(0, 0, 0, 0.4);
+  --v2s-shadow-float: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 16px 40px rgba(0, 0, 0, 0.55);
+  --v2s-red: #ff453a;
+  --v2s-orange: #ff9f0a;
+  --v2s-yellow: #ffd60a;
+  --v2s-green: #30d158;
+  --v2s-mint: #63e6e2;
+  --v2s-teal: #40c8e0;
+  --v2s-cyan: #64d2ff;
+  --v2s-blue: #0a84ff;
+  --v2s-indigo: #5e5ce6;
+  --v2s-purple: #bf5af2;
+  --v2s-pink: #ff375f;
+  --v2s-gray: #8d8d93;
+  --v2s-code-keyword: #ff7ab2;
+  --v2s-code-string: #ff8170;
+  --v2s-code-number: #d9c97c;
+  --v2s-code-comment: #7f8c98;
+  --v2s-code-function: #67b7a4;
+  --v2s-code-type: #dabaff;
+  --v2s-code-builtin: #b281eb;
+  --v2s-code-property: #4eb0cc;
+  --v2s-code-tag: #5dd8ff;
+  --v2s-code-attribute: #cc9768;
+  --v2s-code-special: #fd8f3f;
+  --v2s-graph-node: #8d8d93;
+  --v2s-graph-focus: #0a84ff;
+  --v2s-graph-line: #48484a;
+  --v2s-graph-text: #f5f5f7;
+}
+
+/*
+ * The diagrams (Pele) paint with these. Their font is left to them: they
+ * measured their words in the font they were drawn with.
+ */
+.theme-light,
+.theme-dark {
+  --v2s-font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard Variable", Pretendard, system-ui, "Segoe UI", "Noto Sans KR", "Malgun Gothic", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --v2s-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, D2Coding, "Liberation Mono", monospace;
+  --v2s-header: 52px;
+  --pele-bg: var(--v2s-bg);
+  --pele-fg: var(--v2s-text);
+  --pele-muted: var(--v2s-text-2);
+  --pele-line: var(--v2s-text-2);
+  --pele-accent: var(--v2s-accent);
+  --pele-radius: 8px;
+  --pele-critical: var(--v2s-red);
+  --pele-error: var(--v2s-red);
+  --pele-series-1: var(--v2s-blue);
+  --pele-series-2: var(--v2s-green);
+  --pele-series-3: var(--v2s-orange);
+  --pele-series-4: var(--v2s-purple);
+  --pele-series-5: var(--v2s-pink);
+  --pele-series-6: var(--v2s-teal);
+  --pele-series-7: var(--v2s-yellow);
+  --pele-series-8: var(--v2s-indigo);
+}
+
+.theme-light {
+  --pele-surface: #f2f2f7;
+  --pele-surface-alt: #e5e5ea;
+  --pele-border: #c7c7cc;
+}
+
+.theme-dark {
+  --pele-surface: #2c2c2e;
+  --pele-surface-alt: #3a3a3c;
+  --pele-border: #545458;
+}
+
+/* Before the script has said which: as the device is set */
+@media (prefers-color-scheme: dark) {
+  html {
+    background-color: #1c1c1e;
+  }
+}
+
+/* ---- The page ---- */
+
+body.v2s,
+body.v2s-lock-page {
   margin: 0;
+  background-color: var(--v2s-bg);
+  color: var(--v2s-text);
+  font-family: var(--v2s-font);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body.v2s {
   height: 100dvh;
   overflow: hidden;
 }
+
+/* Boxes are sized with their padding. Not the formulas, which MathJax sizes as it drew them. */
+:where(.v2s-app, .v2s-modal, .v2s-popover, .v2s-lock),
+:where(.v2s-app, .v2s-modal, .v2s-popover, .v2s-lock) :where(:not(mjx-container, mjx-container *)),
+:where(.v2s-app, .v2s-modal, .v2s-popover, .v2s-lock) :where(:not(mjx-container, mjx-container *))::before,
+:where(.v2s-app, .v2s-modal, .v2s-popover, .v2s-lock) :where(:not(mjx-container, mjx-container *))::after {
+  box-sizing: border-box;
+}
+
+.v2s ::selection {
+  background-color: color-mix(in srgb, var(--v2s-accent) 28%, transparent);
+}
+
+.v2s :focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--v2s-accent) 70%, transparent);
+  outline-offset: 1px;
+}
+
+.v2s-app,
+.v2s-modal,
+.v2s-popover {
+  scrollbar-color: var(--v2s-fill-strong) transparent;
+  scrollbar-width: thin;
+}
+
+/* Icons: Lucide, as SVG with the size the place gives them */
+.v2s svg.svg-icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75px;
+}
+
+/* ---- Buttons ---- */
+
+.v2s .clickable-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--v2s-text-2);
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.v2s .clickable-icon:hover {
+  background-color: var(--v2s-fill-soft);
+  color: var(--v2s-text);
+}
+
+.v2s .clickable-icon:active {
+  background-color: var(--v2s-fill);
+}
+
+.v2s-modal button:not(.clickable-icon) {
+  min-height: 30px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 8px;
+  background-color: var(--v2s-fill);
+  color: var(--v2s-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.v2s-modal button:not(.clickable-icon):hover {
+  background-color: var(--v2s-fill-strong);
+}
+
+/* ---- The frame: the files, the note, the outline ---- */
 
 .v2s-app {
   position: fixed;
   inset: 0;
   display: flex;
-  background-color: var(--background-primary, #fff);
-  color: var(--text-normal, #222);
-  font-family: var(--font-interface, sans-serif);
+  background-color: var(--v2s-bg);
+  color: var(--v2s-text);
 }
-
-/* ---- Left: the files ---- */
 
 .v2s-left {
   display: none;
   flex: none;
   flex-direction: column;
-  width: 300px;
-  background-color: var(--background-secondary, #f6f6f6);
-  border-inline-end: 1px solid var(--divider-color, #ddd);
+  width: 272px;
+  background-color: var(--v2s-bg-side);
+  border-inline-end: 1px solid var(--v2s-line);
 }
 
 .v2s-show-left .v2s-left {
@@ -39,15 +290,16 @@ body.v2s {
   flex: none;
   align-items: center;
   gap: 2px;
-  height: var(--header-height, 40px);
-  padding: 0 8px 0 16px;
+  height: var(--v2s-header);
+  padding: 0 10px 0 18px;
 }
 
 .v2s-vault-name {
   flex: 1;
   overflow: hidden;
-  font-size: var(--font-ui-medium, 15px);
-  font-weight: var(--font-semibold, 600);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -55,55 +307,246 @@ body.v2s {
 .v2s-left .nav-files-container {
   flex: 1;
   overflow-y: auto;
-  padding: 4px 8px 24px;
+  padding: 2px 10px 24px;
 }
 
-/* Obsidian takes the rows of a closed folder off the page. Here they stay and are hidden. */
+/* What the reader sets, at the foot of the files */
+.v2s-left-bottom {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 8px 10px;
+  border-top: 1px solid var(--v2s-line);
+}
+
+.v2s-right {
+  display: none;
+  flex: none;
+  width: 272px;
+  overflow-y: auto;
+  padding: 0 10px 24px;
+  background-color: var(--v2s-bg-side);
+  border-inline-start: 1px solid var(--v2s-line);
+}
+
+.v2s-show-right .v2s-right {
+  display: block;
+}
+
+.v2s-pane-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+  padding: 18px 10px 6px;
+  color: var(--v2s-text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.v2s-pane-title:first-child {
+  min-height: var(--v2s-header);
+  padding-top: 6px;
+  padding-bottom: 0;
+}
+
+/* The button that folds or opens the whole outline, in the line of its title (outline.ts) */
+.v2s-pane-title .clickable-icon {
+  width: 28px;
+  height: 28px;
+  margin-block: -6px;
+}
+
+.v2s-pane-title .svg-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.v2s .pane-empty {
+  padding: 4px 10px;
+  color: var(--v2s-text-3);
+  font-size: 13px;
+}
+
+/* ---- Rows of files, of headings and of backlinks ---- */
+
+.v2s .tree-item-self {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  color: var(--v2s-text);
+  font-size: 14px;
+  line-height: 1.35;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.v2s .tree-item-self:hover {
+  background-color: var(--v2s-fill-soft);
+}
+
+.v2s .tree-item-self.is-active,
+.v2s .tree-item-self.is-active:hover {
+  background-color: var(--v2s-fill-strong);
+}
+
+.v2s .tree-item-inner {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A row with a sign that opens it starts with the sign; the others leave its room, so that the names line up */
+.v2s .tree-item-self:not(.mod-collapsible) {
+  padding-inline-start: 26px;
+}
+
+.v2s .tree-item-self.mod-collapsible {
+  padding-inline-start: 6px;
+}
+
 .v2s .tree-item.is-collapsed > .tree-item-children {
   display: none;
 }
 
-.v2s-left .nav-files-container > .tree-item-children {
+.v2s .tree-item-children .tree-item-children {
+  margin-inline-start: 14px;
+  padding-inline-start: 1px;
+}
+
+.v2s .tree-item-children .tree-item-children {
+  border-inline-start: 1px solid var(--v2s-line);
+}
+
+.v2s .nav-files-container > .tree-item-children {
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.v2s-left .tree-item-children .tree-item-children {
-  margin-inline-start: 13px;
-  padding-inline-start: 4px;
-  border-inline-start: var(--nav-indentation-guide-width, 1px) solid var(--nav-indentation-guide-color, rgba(128, 128, 128, 0.2));
-}
-
-.v2s a.tree-item-self {
-  color: var(--nav-item-color, inherit);
-  text-decoration: none;
-}
-
-.v2s a.tree-item-self.is-active {
-  color: var(--nav-item-color-active, inherit);
-}
-
-/* What the reader sets, at the foot of the files, where Obsidian has its settings */
-.v2s-left-bottom {
-  display: flex;
+/* The sign that opens and closes: down when open, along the line when closed */
+.v2s .collapse-icon {
+  display: inline-flex;
   flex: none;
   align-items: center;
-  padding: 6px 8px;
-  border-top: 1px solid var(--divider-color, #ddd);
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--v2s-text-3);
 }
 
-/* ---- Middle: the note ---- */
+.v2s .collapse-icon svg.svg-icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.75px;
+  transition: transform 0.15s ease;
+}
+
+.v2s .collapse-icon.is-collapsed svg.svg-icon {
+  transform: rotate(-90deg);
+}
+
+.v2s .rtl .collapse-icon.is-collapsed svg.svg-icon,
+.v2s [dir="rtl"] .collapse-icon.is-collapsed svg.svg-icon {
+  transform: rotate(90deg);
+}
+
+/* The ending of a file that is not a note */
+.v2s .nav-file-tag {
+  flex: none;
+  margin-inline-start: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background-color: var(--v2s-fill);
+  color: var(--v2s-text-2);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+}
+
+.v2s-outline .tree-item-self,
+.v2s-right > div > .tree-item > .tree-item-self {
+  color: var(--v2s-text-2);
+  font-size: 13.5px;
+}
+
+.v2s-outline .tree-item-self:hover,
+.v2s-right > div > .tree-item > .tree-item-self:hover {
+  color: var(--v2s-text);
+}
+
+.v2s-right > div > .tree-item > .tree-item-self {
+  padding-inline-start: 10px;
+}
+
+/* ---- The note: its header, and where it is shown ---- */
 
 .v2s-main {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  background-color: var(--v2s-bg);
 }
 
+/* Over the top of the note, which shows through it as it scrolls */
 .v2s-main .view-header {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--v2s-header);
+  padding: 0 10px;
+  border-bottom: 1px solid var(--v2s-line);
+  background-color: var(--v2s-bg-glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+.v2s-main .view-header-title-container {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.v2s-main .view-header-title-parent {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--v2s-text-3);
+  text-overflow: ellipsis;
+}
+
+.v2s-main .view-header-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.v2s-main .view-actions {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: 2px;
 }
 
 .v2s-main .view-content {
@@ -112,15 +555,43 @@ body.v2s {
   min-height: 0;
 }
 
-.v2s-main .markdown-reading-view,
-.v2s-main .markdown-preview-view {
+.v2s-main .markdown-reading-view {
   height: 100%;
 }
 
-/* What a note pins to the window with a style of its own stays inside the note, and does not cover the rest */
-.v2s-main .markdown-preview-view {
+/*
+ * What scrolls. The sides of the note are its padding: the numbers of the
+ * lines are put there, and the note is given more room at its left only when
+ * they need more (line-view.ts). What a note pins to the window with a style
+ * of its own stays inside the note, and does not cover the rest.
+ */
+.v2s-main .markdown-reading-view > .markdown-preview-view {
+  height: 100%;
+  padding: var(--v2s-header) 44px 0;
   overflow-y: auto;
   contain: layout paint;
+  scroll-padding-top: calc(var(--v2s-header) + 16px);
+}
+
+.v2s-main .markdown-reading-view > .markdown-preview-view > .markdown-preview-sizer {
+  padding: 36px 0 96px;
+}
+
+.v2s-main .markdown-reading-view > .markdown-preview-view.is-readable-line-width > .markdown-preview-sizer {
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+/* The room at the left of the note that the numbers need, where it has too little (line-view.ts) */
+.v2s-main .markdown-reading-view > .markdown-preview-view.v2s-numbered > .markdown-preview-sizer {
+  padding-inline-start: var(--v2s-gutter);
+}
+
+/* The first thing in the reading view of Obsidian, which sets its size on the element itself */
+.v2s .markdown-preview-pusher {
+  width: 1px;
+  height: 0.1px;
+  margin-bottom: 0;
 }
 
 .v2s-button {
@@ -129,7 +600,876 @@ body.v2s {
 
 .v2s-empty {
   padding: 3em 0;
-  color: var(--text-muted, #777);
+  color: var(--v2s-text-2);
+}
+
+/* ---- The text of a note ---- */
+
+.v2s .markdown-rendered {
+  color: var(--v2s-text);
+  font-size: 17px;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+  tab-size: 4;
+}
+
+.v2s-popover .markdown-rendered {
+  font-size: 15px;
+}
+
+/* The name of the note above its text, when Obsidian shows it */
+.v2s .inline-title {
+  margin: 0 0 0.45em;
+  font-size: 2em;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+body.v2s:not(.show-inline-title) .inline-title {
+  display: none;
+}
+
+.v2s .mod-header {
+  margin-bottom: 1.2em;
+}
+
+.v2s .mod-header:empty,
+body.v2s:not(.show-inline-title) .mod-header:not(:has(.metadata-container)) {
+  margin-bottom: 0;
+}
+
+.v2s .markdown-rendered p {
+  margin: 0 0 0.85em;
+}
+
+.v2s .markdown-rendered h1,
+.v2s .markdown-rendered h2,
+.v2s .markdown-rendered h3,
+.v2s .markdown-rendered h4,
+.v2s .markdown-rendered h5,
+.v2s .markdown-rendered h6 {
+  position: relative;
+  margin: 1.5em 0 0.5em;
+  color: var(--v2s-text);
+  font-weight: 650;
+  letter-spacing: -0.012em;
+  line-height: 1.28;
+}
+
+.v2s .markdown-rendered h1 {
+  font-size: 1.75em;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+}
+
+.v2s .markdown-rendered h2 {
+  font-size: 1.42em;
+  font-weight: 700;
+  letter-spacing: -0.018em;
+}
+
+.v2s .markdown-rendered h3 {
+  font-size: 1.2em;
+}
+
+.v2s .markdown-rendered h4 {
+  font-size: 1.05em;
+}
+
+.v2s .markdown-rendered h5 {
+  font-size: 1em;
+}
+
+.v2s .markdown-rendered h6 {
+  color: var(--v2s-text-2);
+  font-size: 0.92em;
+}
+
+/* Nothing above the first block of a note, nor below the last one of a box */
+.v2s .mod-header + div > :first-child,
+.v2s .markdown-preview-sizer > .markdown-preview-pusher + div > :first-child,
+.v2s-popover .markdown-preview-view > div:first-child > :first-child {
+  margin-top: 0;
+}
+
+.v2s .markdown-rendered strong {
+  font-weight: 650;
+}
+
+.v2s .markdown-rendered a,
+.v2s .markdown-rendered .internal-link,
+.v2s .markdown-rendered .external-link {
+  color: var(--v2s-link);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.v2s .markdown-rendered a:hover,
+.v2s .markdown-rendered .internal-link:hover,
+.v2s .markdown-rendered .external-link:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+/* A link to a note that is not part of the site */
+.v2s .markdown-rendered .internal-link.is-unresolved {
+  color: var(--v2s-text-2);
+  text-decoration: underline dotted;
+  text-decoration-color: var(--v2s-text-3);
+  text-underline-offset: 0.18em;
+}
+
+.v2s .markdown-rendered a.tag,
+.v2s .markdown-rendered .tag {
+  display: inline-block;
+  padding: 0 0.55em;
+  border-radius: 999px;
+  background-color: var(--v2s-accent-soft);
+  color: var(--v2s-accent);
+  font-size: 0.85em;
+  font-weight: 500;
+  line-height: 1.6;
+  text-decoration: none;
+}
+
+.v2s .markdown-rendered mark {
+  padding: 0 0.12em;
+  border-radius: 3px;
+  background-color: var(--v2s-mark);
+  color: inherit;
+}
+
+.v2s .markdown-rendered del,
+.v2s .markdown-rendered s {
+  color: var(--v2s-text-2);
+}
+
+.v2s .markdown-rendered sup,
+.v2s .markdown-rendered sub {
+  line-height: 0;
+}
+
+.v2s .markdown-rendered hr {
+  height: 0;
+  margin: 2em 0;
+  border: 0;
+  border-top: 1px solid var(--v2s-line);
+}
+
+.v2s .markdown-rendered blockquote {
+  margin: 0 0 0.85em;
+  padding: 0.1em 0 0.1em 1em;
+  border-inline-start: 3px solid var(--v2s-fill-strong);
+  color: var(--v2s-text-2);
+}
+
+.v2s .markdown-rendered blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.v2s .markdown-rendered img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.v2s .markdown-rendered video,
+.v2s .markdown-rendered audio {
+  max-width: 100%;
+}
+
+.v2s .markdown-rendered kbd {
+  display: inline-block;
+  padding: 0 0.4em;
+  border: 1px solid var(--v2s-line-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background-color: var(--v2s-bg-raised);
+  font-family: var(--v2s-font);
+  font-size: 0.82em;
+  line-height: 1.5;
+}
+
+/* ---- Lists ---- */
+
+.v2s .markdown-rendered ul,
+.v2s .markdown-rendered ol {
+  margin: 0 0 0.85em;
+  padding-inline-start: 1.6em;
+}
+
+.v2s .markdown-rendered li {
+  position: relative;
+  margin-block: 0.2em;
+}
+
+.v2s .markdown-rendered li > ul,
+.v2s .markdown-rendered li > ol {
+  margin: 0.2em 0 0;
+}
+
+.v2s .markdown-rendered li > p {
+  margin-bottom: 0.4em;
+}
+
+.v2s .markdown-rendered li::marker {
+  color: var(--v2s-text-3);
+}
+
+.v2s .markdown-rendered ol > li::marker {
+  color: var(--v2s-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The mark the reading view of Obsidian draws a bullet with (dress.ts): here the browser draws it */
+.v2s .markdown-rendered .list-bullet {
+  display: none;
+}
+
+/* The line that joins the items of a list inside a list */
+.v2s .show-indentation-guide li > ul,
+.v2s .show-indentation-guide li > ol {
+  position: relative;
+}
+
+.v2s .show-indentation-guide li > ul::before,
+.v2s .show-indentation-guide li > ol::before {
+  content: "";
+  position: absolute;
+  top: 0.15em;
+  bottom: 0.15em;
+  inset-inline-start: -1.06em;
+  border-inline-start: 1px solid var(--v2s-line);
+}
+
+/* A task: a round box, filled when it is done */
+.v2s .markdown-rendered .task-list-item {
+  list-style: none;
+}
+
+.v2s .markdown-rendered .task-list-item-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0 0.45em 0 -1.5em;
+  border: 1.5px solid var(--v2s-text-3);
+  border-radius: 50%;
+  vertical-align: -0.16em;
+  cursor: default;
+}
+
+.v2s .markdown-rendered .task-list-item-checkbox:checked {
+  border-color: var(--v2s-accent);
+  background-color: var(--v2s-accent);
+  box-shadow: inset 0 0 0 2.5px var(--v2s-bg);
+}
+
+.v2s .markdown-rendered .task-list-item.is-checked,
+.v2s .markdown-rendered .task-list-item[data-task="x"],
+.v2s .markdown-rendered .task-list-item[data-task="X"] {
+  color: var(--v2s-text-2);
+  text-decoration: line-through;
+  text-decoration-color: var(--v2s-text-3);
+}
+
+/* ---- Folding: the signs before headings and lists, shown when the pointer is near ---- */
+
+.v2s .markdown-rendered .heading-collapse-indicator,
+.v2s .markdown-rendered .list-collapse-indicator {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: var(--v2s-text-3);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.v2s .markdown-rendered .heading-collapse-indicator {
+  top: calc(0.64em - 10px);
+  inset-inline-start: -24px;
+}
+
+.v2s .markdown-rendered .list-collapse-indicator {
+  top: calc(0.82em - 10px);
+  inset-inline-start: calc(-1.6em - 16px);
+}
+
+.v2s .markdown-rendered .heading-collapse-indicator:hover,
+.v2s .markdown-rendered .list-collapse-indicator:hover {
+  background-color: var(--v2s-fill);
+  color: var(--v2s-text);
+}
+
+.v2s .markdown-rendered :is(h1, h2, h3, h4, h5, h6):hover > .heading-collapse-indicator,
+.v2s .markdown-rendered li:hover > .list-collapse-indicator,
+.v2s .markdown-rendered .collapse-indicator.is-collapsed {
+  opacity: 1;
+}
+
+.v2s .markdown-rendered li.is-collapsed > ul,
+.v2s .markdown-rendered li.is-collapsed > ol {
+  display: none;
+}
+
+.v2s .markdown-rendered li.is-collapsed::after {
+  content: "\2026";
+  margin-inline-start: 0.4em;
+  padding: 0 0.4em;
+  border-radius: 6px;
+  background-color: var(--v2s-fill);
+  color: var(--v2s-text-2);
+  font-size: 0.85em;
+}
+
+/* A heading that hides what is under it says so */
+.v2s .markdown-preview-sizer > .is-collapsed > :is(h1, h2, h3, h4, h5, h6)::after {
+  content: "\2026";
+  margin-inline-start: 0.4em;
+  padding: 0 0.35em;
+  border-radius: 6px;
+  background-color: var(--v2s-fill);
+  color: var(--v2s-text-2);
+  font-size: 0.6em;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
+/* What a folded heading hides: a block of the note, which nothing else gives a display of its own */
+.v2s .markdown-preview-sizer > .v2s-folded {
+  display: none;
+}
+
+/* ---- Code ---- */
+
+.v2s .markdown-rendered code,
+.v2s .markdown-rendered pre,
+.v2s .markdown-rendered samp {
+  font-family: var(--v2s-mono);
+}
+
+.v2s .markdown-rendered :not(pre) > code {
+  padding: 0.12em 0.38em;
+  border-radius: 6px;
+  background-color: var(--v2s-fill);
+  font-size: 0.86em;
+}
+
+.v2s .markdown-rendered pre {
+  position: relative;
+  margin: 0 0 1em;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background-color: var(--v2s-code-bg);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-x: auto;
+}
+
+.v2s .markdown-rendered pre > code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  white-space: pre;
+}
+
+.v2s .markdown-rendered .copy-code-button {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--v2s-line);
+  border-radius: 8px;
+  background-color: var(--v2s-bg-raised);
+  color: var(--v2s-text-2);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.v2s .markdown-rendered .copy-code-button svg.svg-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.v2s .markdown-rendered pre:hover > .copy-code-button,
+.v2s .markdown-rendered .copy-code-button:focus-visible {
+  opacity: 1;
+}
+
+.v2s .markdown-rendered .copy-code-button:hover {
+  color: var(--v2s-text);
+}
+
+@media (hover: none) {
+  .v2s .markdown-rendered .copy-code-button {
+    opacity: 0.85;
+  }
+}
+
+.v2s .markdown-rendered .token.comment,
+.v2s .markdown-rendered .token.prolog,
+.v2s .markdown-rendered .token.doctype,
+.v2s .markdown-rendered .token.cdata {
+  color: var(--v2s-code-comment);
+}
+
+.v2s .markdown-rendered .token.keyword,
+.v2s .markdown-rendered .token.control-flow,
+.v2s .markdown-rendered .token.boolean,
+.v2s .markdown-rendered .token.null,
+.v2s .markdown-rendered .token.nil {
+  color: var(--v2s-code-keyword);
+  font-weight: 600;
+}
+
+.v2s .markdown-rendered .token.string,
+.v2s .markdown-rendered .token.char,
+.v2s .markdown-rendered .token.attr-value,
+.v2s .markdown-rendered .token.template-string {
+  color: var(--v2s-code-string);
+}
+
+.v2s .markdown-rendered .token.number,
+.v2s .markdown-rendered .token.constant,
+.v2s .markdown-rendered .token.symbol {
+  color: var(--v2s-code-number);
+}
+
+.v2s .markdown-rendered .token.function,
+.v2s .markdown-rendered .token.function-name,
+.v2s .markdown-rendered .token.method {
+  color: var(--v2s-code-function);
+}
+
+.v2s .markdown-rendered .token.class-name,
+.v2s .markdown-rendered .token.type,
+.v2s .markdown-rendered .token.namespace,
+.v2s .markdown-rendered .token.annotation {
+  color: var(--v2s-code-type);
+}
+
+.v2s .markdown-rendered .token.builtin {
+  color: var(--v2s-code-builtin);
+}
+
+.v2s .markdown-rendered .token.property,
+.v2s .markdown-rendered .token.property-access,
+.v2s .markdown-rendered .token.literal-property,
+.v2s .markdown-rendered .token.key,
+.v2s .markdown-rendered .token.variable,
+.v2s .markdown-rendered .token.assign-left {
+  color: var(--v2s-code-property);
+}
+
+.v2s .markdown-rendered .token.tag,
+.v2s .markdown-rendered .token.selector {
+  color: var(--v2s-code-tag);
+}
+
+.v2s .markdown-rendered .token.attr-name {
+  color: var(--v2s-code-attribute);
+}
+
+.v2s .markdown-rendered .token.atrule,
+.v2s .markdown-rendered .token.important,
+.v2s .markdown-rendered .token.regex,
+.v2s .markdown-rendered .token.directive,
+.v2s .markdown-rendered .token.environment {
+  color: var(--v2s-code-special);
+}
+
+.v2s .markdown-rendered .token.punctuation,
+.v2s .markdown-rendered .token.operator {
+  color: var(--v2s-text-2);
+}
+
+.v2s .markdown-rendered .token.url {
+  color: var(--v2s-link);
+}
+
+.v2s .markdown-rendered .token.inserted {
+  color: var(--v2s-green);
+}
+
+.v2s .markdown-rendered .token.deleted {
+  color: var(--v2s-red);
+}
+
+.v2s .markdown-rendered .token.italic {
+  font-style: italic;
+}
+
+.v2s .markdown-rendered .token.bold {
+  font-weight: 700;
+}
+
+/* ---- Tables ---- */
+
+/* A table wider than the note is moved sideways inside its own block */
+.v2s .el-table {
+  overflow-x: auto;
+}
+
+.v2s .markdown-rendered table {
+  margin: 0 0 1em;
+  border-collapse: collapse;
+  font-size: 0.94em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.v2s .markdown-rendered th,
+.v2s .markdown-rendered td {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--v2s-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.v2s .markdown-rendered th:first-child,
+.v2s .markdown-rendered td:first-child {
+  padding-inline-start: 2px;
+}
+
+.v2s .markdown-rendered th {
+  border-bottom-color: var(--v2s-line-strong);
+  font-weight: 600;
+}
+
+.v2s .markdown-rendered tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* ---- Callouts ---- */
+
+.v2s .markdown-rendered .callout {
+  --v2s-callout: var(--v2s-blue);
+  margin: 0 0 1em;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--v2s-callout) 16%, transparent);
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--v2s-callout) 9%, transparent);
+}
+
+.v2s .markdown-rendered .callout-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: color-mix(in srgb, var(--v2s-callout) 78%, var(--v2s-text));
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.v2s .markdown-rendered .callout.is-collapsible > .callout-title {
+  cursor: pointer;
+}
+
+.v2s .markdown-rendered .callout-icon,
+.v2s .markdown-rendered .callout-fold {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 1.45em;
+}
+
+.v2s .markdown-rendered .callout-icon {
+  color: var(--v2s-callout);
+}
+
+.v2s .markdown-rendered .callout-icon svg.svg-icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2px;
+}
+
+.v2s .markdown-rendered .callout-title-inner {
+  flex: 1;
+  min-width: 0;
+}
+
+.v2s .markdown-rendered .callout-fold {
+  color: var(--v2s-text-3);
+}
+
+.v2s .markdown-rendered .callout-fold svg.svg-icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5px;
+  transition: transform 0.15s ease;
+}
+
+.v2s .markdown-rendered .callout-fold.is-collapsed svg.svg-icon {
+  transform: rotate(-90deg);
+}
+
+.v2s .markdown-rendered .callout-content {
+  margin-top: 6px;
+}
+
+.v2s .markdown-rendered .callout-content > :last-child,
+.v2s .markdown-rendered .callout-content > :last-child > :last-child {
+  margin-bottom: 0;
+}
+
+.v2s .markdown-rendered .callout[data-callout="abstract"],
+.v2s .markdown-rendered .callout[data-callout="summary"],
+.v2s .markdown-rendered .callout[data-callout="tldr"] {
+  --v2s-callout: var(--v2s-cyan);
+}
+
+.v2s .markdown-rendered .callout[data-callout="tip"],
+.v2s .markdown-rendered .callout[data-callout="hint"],
+.v2s .markdown-rendered .callout[data-callout="important"] {
+  --v2s-callout: var(--v2s-teal);
+}
+
+.v2s .markdown-rendered .callout[data-callout="success"],
+.v2s .markdown-rendered .callout[data-callout="check"],
+.v2s .markdown-rendered .callout[data-callout="done"] {
+  --v2s-callout: var(--v2s-green);
+}
+
+.v2s .markdown-rendered .callout[data-callout="question"],
+.v2s .markdown-rendered .callout[data-callout="help"],
+.v2s .markdown-rendered .callout[data-callout="faq"],
+.v2s .markdown-rendered .callout[data-callout="warning"],
+.v2s .markdown-rendered .callout[data-callout="caution"],
+.v2s .markdown-rendered .callout[data-callout="attention"] {
+  --v2s-callout: var(--v2s-orange);
+}
+
+.v2s .markdown-rendered .callout[data-callout="failure"],
+.v2s .markdown-rendered .callout[data-callout="fail"],
+.v2s .markdown-rendered .callout[data-callout="missing"],
+.v2s .markdown-rendered .callout[data-callout="danger"],
+.v2s .markdown-rendered .callout[data-callout="error"],
+.v2s .markdown-rendered .callout[data-callout="bug"] {
+  --v2s-callout: var(--v2s-red);
+}
+
+.v2s .markdown-rendered .callout[data-callout="example"] {
+  --v2s-callout: var(--v2s-purple);
+}
+
+.v2s .markdown-rendered .callout[data-callout="quote"],
+.v2s .markdown-rendered .callout[data-callout="cite"] {
+  --v2s-callout: var(--v2s-gray);
+}
+
+/* ---- Formulas, diagrams, footnotes ---- */
+
+/* A formula of its own line that is wider than the note is moved sideways by itself */
+.v2s .markdown-rendered mjx-container.math-block {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.v2s .markdown-rendered .mermaid {
+  margin: 0 0 1em;
+  text-align: center;
+}
+
+.v2s .markdown-rendered .footnotes {
+  margin-top: 2.5em;
+  color: var(--v2s-text-2);
+  font-size: 0.88em;
+}
+
+.v2s .markdown-rendered .footnote-link,
+.v2s .markdown-rendered .footnote-backref {
+  text-decoration: none;
+}
+
+/* ---- Properties ---- */
+
+.v2s .markdown-preview-view:not(.show-properties) .metadata-container {
+  display: none;
+}
+
+.v2s .metadata-container {
+  margin: 0;
+  padding: 4px 6px 6px;
+  border-radius: 12px;
+  background-color: var(--v2s-fill-soft);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.v2s .metadata-properties-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  color: var(--v2s-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.v2s .metadata-container.is-collapsed {
+  padding-bottom: 4px;
+}
+
+.v2s .metadata-container.is-collapsed .metadata-content {
+  display: none;
+}
+
+.v2s .metadata-property {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 5px 8px;
+  border-radius: 8px;
+}
+
+.v2s .metadata-property-key {
+  display: flex;
+  flex: 0 0 32%;
+  align-items: center;
+  gap: 6px;
+  max-width: 190px;
+  min-width: 0;
+  color: var(--v2s-text-2);
+}
+
+.v2s .metadata-property-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--v2s-text-3);
+}
+
+.v2s .metadata-property-icon svg.svg-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.v2s .metadata-property-value {
+  flex: 1;
+  min-width: 0;
+}
+
+.v2s .metadata-container input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+/* A value is shown, not changed: no buttons of the browser for it */
+.v2s .metadata-container input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.v2s .metadata-container input::-webkit-calendar-picker-indicator,
+.v2s .metadata-container input::-webkit-inner-spin-button,
+.v2s .metadata-container input::-webkit-outer-spin-button {
+  display: none;
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.v2s .metadata-container input[type="checkbox"] {
+  margin: 0.2em 0 0;
+  accent-color: var(--v2s-accent);
+}
+
+.v2s .metadata-input-longtext {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.v2s .multi-select-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.v2s .multi-select-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px;
+  border-radius: 999px;
+  background-color: var(--v2s-fill);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.v2s .metadata-property-value .internal-link {
+  color: var(--v2s-link);
+  cursor: pointer;
+}
+
+/* ---- Embeds: a note inside a note, a PDF, what is not part of the site ---- */
+
+.v2s .markdown-rendered .markdown-embed {
+  position: relative;
+  display: block;
+  margin: 0 0 1em;
+  padding: 14px 20px;
+  border: 1px solid var(--v2s-line);
+  border-radius: 12px;
+  background-color: var(--v2s-bg);
+}
+
+.v2s .markdown-rendered .markdown-embed .markdown-preview-view,
+.v2s .markdown-rendered .markdown-embed .markdown-preview-sizer {
+  max-width: none;
+  padding: 0;
+}
+
+.v2s .markdown-rendered .markdown-embed-link {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--v2s-text-3);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.v2s .markdown-rendered .markdown-embed-link svg.svg-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.v2s .markdown-rendered .markdown-embed:hover > .markdown-embed-link,
+.v2s .markdown-rendered .markdown-embed-link:focus-visible {
+  opacity: 1;
+}
+
+.v2s .markdown-rendered .markdown-embed-link:hover {
+  background-color: var(--v2s-fill);
+  color: var(--v2s-text);
 }
 
 /* A PDF: a link that opens it, and the PDF in a frame below it (dress.ts). The box takes the height of what it holds. */
@@ -142,14 +1482,15 @@ body.v2s {
 }
 
 .v2s-pdf-open {
-  margin-bottom: var(--size-4-2, 8px);
+  margin-bottom: 8px;
 }
 
 .v2s-pdf {
   display: block;
   width: 100%;
   height: 80dvh;
-  border: 0;
+  border: 1px solid var(--v2s-line);
+  border-radius: 10px;
 }
 
 @media (pointer: coarse) {
@@ -167,8 +1508,8 @@ body.v2s {
 /* An embed that is not part of the site says so. A picture that is not simply is not there. */
 .internal-embed.v2s-left-out::after {
   content: "Not part of this site";
-  color: var(--text-faint, #999);
-  font-size: var(--font-smaller, 0.85em);
+  color: var(--v2s-text-3);
+  font-size: 0.85em;
   font-style: italic;
 }
 
@@ -178,13 +1519,16 @@ video.v2s-left-out {
   display: none;
 }
 
+/* ---- What a link or a search brings to sight ---- */
+
 .v2s-flash {
+  border-radius: 6px;
   animation: v2s-flash 1.6s ease-out;
 }
 
 @keyframes v2s-flash {
   from {
-    background-color: var(--text-highlight-bg, rgba(255, 208, 0, 0.4));
+    background-color: var(--v2s-mark);
   }
 
   to {
@@ -200,84 +1544,348 @@ video.v2s-left-out {
   left: 0;
 }
 
-.v2s-line-number {
+.v2s .v2s-line-numbers .v2s-line-number {
   position: absolute;
   overflow: hidden;
-  color: var(--text-faint, #999);
-  font-family: var(--font-monospace, monospace);
-  font-size: var(--font-ui-smaller, 12px);
+  color: var(--v2s-text-3);
+  font-family: var(--v2s-mono);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   text-align: end;
   text-decoration: none;
   white-space: nowrap;
   user-select: none;
+  -webkit-user-select: none;
 }
 
-.v2s-line-number:hover,
-.v2s-line-number.is-marked {
-  color: var(--text-accent, #705dcf);
+.v2s .v2s-line-numbers .v2s-line-number:hover,
+.v2s .v2s-line-numbers .v2s-line-number.is-marked {
+  color: var(--v2s-accent);
+  text-decoration: none;
 }
 
-.v2s-line-number.is-copied {
-  color: var(--text-success, #08b94e);
-}
-
-/* The room at the left of the note that the numbers need, where it has too little (line-view.ts) */
-.v2s .v2s-numbered > .markdown-preview-sizer {
-  padding-inline-start: var(--v2s-gutter);
+.v2s .v2s-line-numbers .v2s-line-number.is-copied {
+  color: var(--v2s-green);
 }
 
 ::highlight(v2s-lines) {
-  background-color: var(--text-highlight-bg, rgba(255, 208, 0, 0.4));
+  background-color: var(--v2s-mark);
 }
 
-/* A picture, a formula or a diagram that is a line of its own. Above Obsidian's rules that take the outline off pictures and formulas. */
+/* A picture, a formula or a diagram that is a line of its own */
 .v2s .markdown-rendered .v2s-line-seen {
-  outline: 3px solid var(--text-highlight-bg, rgba(255, 208, 0, 0.4));
+  outline: 3px solid var(--v2s-mark);
   outline-offset: 2px;
 }
 
-/* ---- Settings ---- */
+/* ---- The note of a link, shown while the pointer rests on the link ---- */
 
-.v2s-settings {
-  width: min(640px, 94vw);
+.v2s-popover {
+  position: fixed;
+  z-index: 40;
+  width: min(450px, 90vw);
+  max-height: min(400px, 60dvh);
+  overflow: hidden;
+  border-radius: 14px;
+  background-color: var(--v2s-bg-raised);
+  box-shadow: var(--v2s-shadow-float);
+  color: var(--v2s-text);
 }
 
-/* ---- Right: the outline and the backlinks ---- */
+.v2s-popover .markdown-embed,
+.v2s-popover .markdown-embed-content {
+  height: 100%;
+  max-height: inherit;
+}
 
-.v2s-right {
-  display: none;
-  flex: none;
-  width: 280px;
+.v2s-popover .markdown-preview-view {
+  max-height: min(400px, 60dvh);
+  padding: 16px 20px 6px;
   overflow-y: auto;
-  padding: 4px 8px 24px;
-  background-color: var(--background-secondary, #f6f6f6);
-  border-inline-start: 1px solid var(--divider-color, #ddd);
 }
 
-.v2s-show-right .v2s-right {
-  display: block;
-}
+/* ---- Dialogs ---- */
 
-.v2s-pane-title {
+.v2s-modal.modal-container {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 34px;
-  padding: 12px 8px 4px;
-  color: var(--text-muted, #777);
-  font-size: var(--font-ui-small, 13px);
-  font-weight: var(--font-semibold, 600);
+  justify-content: center;
+  padding: 16px;
+  color: var(--v2s-text);
 }
 
-/* The button that folds or opens the whole outline, in the line of its title (outline.ts) */
-.v2s-pane-title .clickable-icon {
-  margin-block: -6px;
-  padding: 4px;
+.v2s-modal .modal-bg {
+  position: absolute;
+  inset: 0;
+  background-color: var(--v2s-dim);
+  animation: v2s-fade 0.16s ease-out;
 }
 
-.v2s-scrim {
+.v2s-modal .modal,
+.v2s-modal .prompt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  max-height: 88dvh;
+  overflow: hidden;
+  border-radius: 16px;
+  background-color: var(--v2s-bg-raised);
+  box-shadow: var(--v2s-shadow-float);
+  animation: v2s-rise 0.18s ease-out;
+}
+
+@keyframes v2s-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes v2s-rise {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2s-modal .modal-bg,
+  .v2s-modal .modal,
+  .v2s-modal .prompt {
+    animation: none;
+  }
+}
+
+.v2s-modal .modal-title {
+  flex: none;
+  padding: 22px 56px 6px 24px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.v2s-modal .modal-content {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 20px 24px;
+  overflow-y: auto;
+}
+
+/* The button that closes a dialog of the site: the graph of the site, and the settings */
+.v2s-modal .v2s-modal-close {
+  position: absolute;
+  top: 14px;
+  inset-inline-end: 14px;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background-color: var(--v2s-fill);
+}
+
+.v2s-modal .v2s-modal-close svg.svg-icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4px;
+}
+
+.v2s-modal .v2s-modal-close:hover {
+  background-color: var(--v2s-fill-strong);
+}
+
+/* ---- Settings: rows in groups, under the name of each group ---- */
+
+.v2s-settings {
+  width: min(600px, 100%);
+}
+
+.v2s-modal .v2s-settings {
+  background-color: var(--v2s-bg-grouped);
+}
+
+.v2s-settings .setting-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 46px;
+  padding: 10px 16px;
+  background-color: var(--v2s-bg-raised);
+}
+
+.theme-dark .v2s-settings .setting-item {
+  background-color: #2c2c2e;
+}
+
+.v2s-settings .setting-item-heading,
+.theme-dark .v2s-settings .setting-item-heading {
+  min-height: 0;
+  padding: 22px 16px 7px;
+  background: none;
+}
+
+.v2s-settings .setting-item-heading:first-child {
+  padding-top: 10px;
+}
+
+.v2s-settings .setting-item-heading .setting-item-name {
+  color: var(--v2s-text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* A line between two rows of a group, from where their words start */
+.v2s-settings .setting-item:not(.setting-item-heading) + .setting-item:not(.setting-item-heading) {
+  background-image: linear-gradient(var(--v2s-line), var(--v2s-line));
+  background-position: 100% 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 16px) 1px;
+}
+
+.v2s-settings .setting-item-heading + .setting-item,
+.v2s-settings .setting-item:not(.setting-item-heading):first-child {
+  border-start-start-radius: 12px;
+  border-start-end-radius: 12px;
+}
+
+.v2s-settings .setting-item:not(.setting-item-heading):has(+ .setting-item-heading),
+.v2s-settings .setting-item:not(.setting-item-heading):last-child {
+  border-end-start-radius: 12px;
+  border-end-end-radius: 12px;
+}
+
+.v2s-settings .setting-item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.v2s-settings .setting-item-name {
+  font-size: 15px;
+}
+
+.v2s-settings .setting-item-description {
+  margin-top: 2px;
+  color: var(--v2s-text-2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.v2s-settings .setting-item-control {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 60%;
+}
+
+/* A switch */
+.v2s .checkbox-container {
+  position: relative;
+  flex: none;
+  width: 51px;
+  height: 31px;
+  border-radius: 999px;
+  background-color: var(--v2s-switch-off);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.v2s .checkbox-container::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.15),
+    0 1px 1px rgba(0, 0, 0, 0.16);
+  transition: transform 0.2s ease;
+}
+
+.v2s .checkbox-container.is-enabled {
+  background-color: var(--v2s-green);
+}
+
+.v2s .checkbox-container.is-enabled::after {
+  transform: translateX(20px);
+}
+
+.v2s .checkbox-container input {
   display: none;
+}
+
+/* The keys of a command */
+.v2s-settings .setting-command-hotkeys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.v2s-settings .setting-hotkey {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  padding: 1px 4px 1px 8px;
+  border-radius: 6px;
+  background-color: var(--v2s-fill);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.v2s-settings .setting-hotkey.mod-empty {
+  padding-inline-end: 8px;
+  color: var(--v2s-text-3);
+}
+
+.v2s-settings .setting-hotkey.mod-active {
+  padding-inline-end: 8px;
+  background-color: var(--v2s-accent);
+  color: #ffffff;
+}
+
+.v2s-settings .setting-hotkey-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: var(--v2s-text-3);
+  cursor: pointer;
+}
+
+.v2s-settings .setting-hotkey-icon:hover {
+  background-color: var(--v2s-fill);
+  color: var(--v2s-text);
+}
+
+.v2s-settings .setting-hotkey-icon svg.svg-icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.5px;
+}
+
+.v2s-settings .setting-item-control .clickable-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.v2s-settings .setting-item-control .clickable-icon svg.svg-icon {
+  width: 16px;
+  height: 16px;
 }
 
 /* ---- Graphs ---- */
@@ -287,7 +1895,7 @@ video.v2s-left-out {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  font-family: var(--font-interface, sans-serif);
+  font-family: var(--v2s-font);
 }
 
 .v2s-graph-canvas {
@@ -304,91 +1912,148 @@ video.v2s-left-out {
 
 .v2s-local-graph {
   height: 240px;
-  margin: 0 4px;
-  border: 1px solid var(--background-modifier-border, #ddd);
-  border-radius: var(--radius-m, 8px);
-  background-color: var(--background-primary, #fff);
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--v2s-line);
+  border-radius: 12px;
+  background-color: var(--v2s-bg);
 }
 
-.v2s-graph-modal {
-  width: min(1100px, 94vw);
+.v2s-modal .v2s-graph-modal {
+  width: min(1100px, 100%);
   height: min(800px, 88dvh);
-  max-width: none;
   max-height: none;
   padding: 0;
-  overflow: hidden;
+  background-color: var(--v2s-bg);
 }
 
-/* The button that closes a dialog of the site: the graph of the site, and the settings */
-.v2s-modal-close {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 1;
+/* ---- Go to file and Find in files: a box to type in near the top, and what it finds under it (prompt.ts) ---- */
+
+.v2s-modal.modal-container:has(> .prompt) {
+  align-items: flex-start;
+  padding-top: max(16px, 12dvh);
 }
 
-/* The first thing in the reading view of Obsidian, which sets its size on the element itself */
-
-.v2s .markdown-preview-pusher {
-  width: 1px;
-  height: 0.1px;
-  margin-bottom: 0;
+.v2s-modal .prompt {
+  width: min(680px, 100%);
+  max-height: min(76dvh, 640px);
+  border-radius: 14px;
+  background-color: var(--v2s-bg-glass-strong);
+  -webkit-backdrop-filter: saturate(180%) blur(30px);
+  backdrop-filter: saturate(180%) blur(30px);
 }
 
-/* As Obsidian sets it on the block itself: a table wider than the note is moved sideways inside its own block */
-
-.v2s .el-table {
-  overflow-x: auto;
+.v2s-modal .prompt-input-container {
+  flex: none;
+  border-bottom: 1px solid var(--v2s-line);
 }
 
-/* ---- What a folded heading hides: a block of the note, which nothing else gives a display of its own ---- */
-
-.v2s .markdown-preview-sizer > .v2s-folded {
-  display: none;
+.v2s-modal input.prompt-input {
+  display: block;
+  width: 100%;
+  height: 56px;
+  padding: 0 20px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--v2s-text);
+  font: inherit;
+  font-size: 20px;
+  letter-spacing: -0.01em;
 }
 
-/* ---- A frame that loads a document of the data (loadData in dom.ts) ---- */
-
-.v2s-data-frame {
-  display: none;
+.v2s-modal input.prompt-input::placeholder {
+  color: var(--v2s-text-3);
 }
 
-/* ---- The note of a link, shown while the pointer rests on the link ---- */
-
-.v2s-popover {
-  position: fixed;
-  z-index: 40;
-  width: min(450px, 90vw);
-  max-height: min(400px, 60dvh);
-  overflow: hidden;
-}
-
-.v2s-popover .markdown-embed,
-.v2s-popover .markdown-embed-content {
-  height: 100%;
-  max-height: inherit;
-}
-
-.v2s-popover .markdown-preview-view {
-  max-height: min(400px, 60dvh);
+.v2s-modal .prompt-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 6px;
   overflow-y: auto;
 }
 
-/* ---- Go to file and Find in files (prompt.ts) ---- */
+.v2s-modal .prompt-results:empty {
+  display: none;
+}
+
+.v2s-modal .suggestion-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-size: 14px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.v2s-modal .suggestion-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.v2s-modal .suggestion-title {
+  font-weight: 500;
+}
 
 .v2s-modal .suggestion-note {
   overflow: hidden;
+  color: var(--v2s-text-2);
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.v2s-modal .suggestion-item.is-selected {
+  background-color: var(--v2s-accent);
+  color: #ffffff;
+}
+
+.v2s-modal .suggestion-item.is-selected .suggestion-note,
+.v2s-modal .suggestion-item.is-selected .suggestion-aux {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.v2s-modal .suggestion-item.is-selected .v2s-hit {
+  background-color: rgba(255, 255, 255, 0.28);
+  color: inherit;
+}
+
+.v2s-modal .suggestion-empty {
+  padding: 12px;
+  color: var(--v2s-text-2);
+  font-size: 14px;
+}
+
+.v2s-modal .prompt-instructions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--v2s-line);
+  color: var(--v2s-text-3);
+  font-size: 12px;
+}
+
+.v2s-modal .prompt-instruction-command {
+  margin-inline-end: 5px;
+  color: var(--v2s-text-2);
+  font-weight: 600;
+}
+
+.is-phone .v2s-modal .prompt-instructions {
+  display: none;
 }
 
 /*
  * Find in files: the matching lines, and under them the note around the
  * selected one. It is wider than Go to file, and as high as both need.
  */
-.v2s-find.prompt {
-  width: min(900px, 92vw);
-  max-width: none;
+.v2s-modal .v2s-find.prompt {
+  width: min(900px, 100%);
   max-height: 88dvh;
 }
 
@@ -401,80 +2066,90 @@ video.v2s-left-out {
   position: absolute;
   top: 0;
   bottom: 0;
-  inset-inline-end: var(--size-4-4, 16px);
+  inset-inline-end: 12px;
   display: flex;
   align-items: center;
-  gap: var(--size-2-1, 2px);
+  gap: 2px;
 }
 
-.v2s-switch {
-  --icon-size: var(--icon-s, 16px);
+.v2s-modal .v2s-switch {
+  width: 30px;
+  height: 30px;
 }
 
-.v2s-switch.is-active,
-.v2s-switch.is-active:hover {
-  background-color: var(--interactive-accent);
-  color: var(--text-on-accent);
+.v2s-modal .v2s-switch svg.svg-icon {
+  width: 17px;
+  height: 17px;
 }
 
-.v2s-find .prompt-input-container input.prompt-input,
-.v2s-find .prompt-input-container input.prompt-input:not(:placeholder-shown) {
-  padding-inline-end: calc(var(--size-4-4, 16px) + 64px);
+.v2s-modal .v2s-switch.is-active,
+.v2s-modal .v2s-switch.is-active:hover {
+  background-color: var(--v2s-accent);
+  color: #ffffff;
+}
+
+.v2s-find .prompt-input-container input.prompt-input {
+  padding-inline-end: 88px;
 }
 
 /* A regular expression that is not valid, and a path pattern that is not */
-.v2s-find input.is-invalid {
-  color: var(--text-error);
+.v2s-find input.is-invalid,
+.v2s-find .prompt-input-container input.prompt-input.is-invalid {
+  color: var(--v2s-red);
 }
 
 /* The row under the query: the paths to leave out, and how many lines were found */
 .v2s-find-status {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: var(--size-4-2, 8px);
-  padding: var(--size-2-2, 4px) var(--size-4-4, 16px);
-  border-top: 1px solid var(--background-modifier-border);
-  border-bottom: 1px solid var(--background-modifier-border);
-  background-color: var(--background-secondary);
-  color: var(--text-muted);
+  gap: 8px;
+  padding: 6px 16px 6px 20px;
+  border-bottom: 1px solid var(--v2s-line);
+  color: var(--v2s-text-2);
 }
 
 .v2s-find-icon {
-  --icon-size: var(--icon-s, 16px);
   display: inline-flex;
+  color: var(--v2s-text-3);
 }
 
-.v2s-find-status input.v2s-exclude,
-.v2s-find-status input.v2s-exclude:hover,
-.v2s-find-status input.v2s-exclude:focus {
+.v2s-find-icon svg.svg-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.v2s-find-status input.v2s-exclude {
   flex: 1;
   min-width: 0;
   height: auto;
-  padding: var(--size-2-1, 2px) var(--size-2-2, 4px);
+  padding: 2px 4px;
   border: none;
+  outline: none;
   background: transparent;
   box-shadow: none;
-  font-family: var(--font-monospace);
-  font-size: var(--font-ui-small);
+  color: var(--v2s-text);
+  font-family: var(--v2s-mono);
+  font-size: 13px;
 }
 
-.v2s-find-status input.v2s-exclude:not(.is-invalid) {
-  color: var(--text-normal);
+.v2s-find-status input.v2s-exclude.is-invalid {
+  color: var(--v2s-red);
 }
 
 .v2s-find-status input.v2s-exclude::placeholder {
-  color: var(--text-faint);
+  color: var(--v2s-text-3);
 }
 
 .v2s-count {
-  font-size: var(--font-ui-smaller);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 /* Some notes could not be loaded: the count is of the others */
 .v2s-count.is-partial {
-  color: var(--text-error);
+  color: var(--v2s-red);
 }
 
 .v2s-find-body {
@@ -492,8 +2167,10 @@ video.v2s-left-out {
   overflow-y: auto;
 }
 
-.v2s-find .suggestion-item {
-  font-size: var(--font-ui-small);
+.v2s-modal .v2s-find .suggestion-item {
+  min-height: 32px;
+  padding-block: 5px;
+  font-size: 13.5px;
 }
 
 /* A matching line, then its note and number. The line keeps at least half of the row. */
@@ -502,12 +2179,16 @@ video.v2s-left-out {
   min-width: 0;
 }
 
+.v2s-find .suggestion-title {
+  font-weight: 400;
+}
+
 .v2s-find .suggestion-aux {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 50%;
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
+  color: var(--v2s-text-2);
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -531,10 +2212,10 @@ video.v2s-left-out {
   flex: none;
 }
 
-/* What the query matches: the color Obsidian gives highlighted text */
+/* What the query matches */
 .v2s-hit {
-  border-radius: 2px;
-  background-color: var(--text-highlight-bg, rgba(255, 208, 0, 0.4));
+  border-radius: 3px;
+  background-color: var(--v2s-mark);
 }
 
 .v2s-preview {
@@ -542,16 +2223,15 @@ video.v2s-left-out {
   flex: 1 1 60%;
   flex-direction: column;
   min-height: 80px;
-  border-top: 1px solid var(--background-modifier-border);
+  border-top: 1px solid var(--v2s-line);
 }
 
 .v2s-preview-path {
-  padding: var(--size-2-3, 6px) var(--size-4-3, 12px);
-  border-bottom: 1px solid var(--background-modifier-border);
-  background-color: var(--background-secondary);
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
+  padding: 6px 16px;
   overflow: hidden;
+  border-bottom: 1px solid var(--v2s-line);
+  color: var(--v2s-text-2);
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -560,34 +2240,37 @@ video.v2s-left-out {
   position: relative;
   flex: 1;
   overflow: auto;
-  background-color: var(--background-primary);
-  font-size: var(--font-ui-small);
-  line-height: var(--line-height-normal, 1.5);
+  background-color: var(--v2s-bg);
+  font-size: 13.5px;
+  line-height: 1.55;
 }
 
 .v2s-preview-line {
   display: flex;
-  padding-inline-end: var(--size-4-3, 12px);
+  padding-inline-end: 12px;
 }
 
 .v2s-preview-line.is-match {
-  background-color: var(--background-modifier-hover);
+  background-color: var(--v2s-accent-soft);
 }
 
 .v2s-preview-number {
   flex: 0 0 3.5em;
-  margin-inline-end: var(--size-4-2, 8px);
-  padding-inline-end: var(--size-4-2, 8px);
-  border-inline-end: 1px solid var(--background-modifier-border);
-  background-color: var(--background-secondary);
-  color: var(--text-faint);
+  margin-inline-end: 10px;
+  padding-inline-end: 8px;
+  border-inline-end: 1px solid var(--v2s-line);
+  color: var(--v2s-text-3);
+  font-family: var(--v2s-mono);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+  line-height: calc(13.5px * 1.55);
   text-align: end;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .v2s-preview-line.is-match .v2s-preview-number {
-  color: var(--text-muted);
+  color: var(--v2s-accent);
 }
 
 .v2s-preview-text {
@@ -606,6 +2289,16 @@ video.v2s-left-out {
   flex: 1 1 0;
 }
 
+/* ---- A frame that loads a document of the data (loadData in dom.ts) ---- */
+
+.v2s-data-frame {
+  display: none;
+}
+
+.v2s-scrim {
+  display: none;
+}
+
 /*
  * ---- A narrow window: the sides lie under the note, and the note moves aside for them ----
  *
@@ -617,7 +2310,7 @@ video.v2s-left-out {
 @media (max-width: 750px) {
   .v2s-app {
     --v2s-side: min(86vw, 340px);
-    --v2s-slide: 0.22s;
+    --v2s-slide: 0.24s;
     /* Up and down is the browser's. Sideways is left to the script, where nothing scrolls that way. */
     touch-action: pan-y pinch-zoom;
   }
@@ -625,14 +2318,34 @@ video.v2s-left-out {
   /* What scrolls up and down is told the same, each for itself: a browser asks the nearest thing that scrolls */
   .v2s-left .nav-files-container,
   .v2s-right,
-  .v2s-main .markdown-preview-view {
+  .v2s-main .markdown-reading-view > .markdown-preview-view {
     overscroll-behavior-x: none;
     touch-action: pan-y pinch-zoom;
   }
 
   /* A note that is wider than the window is the browser's to move sideways as well */
-  .v2s-main .markdown-preview-view.v2s-wide {
+  .v2s-main .markdown-reading-view > .markdown-preview-view.v2s-wide {
     touch-action: pan-x pan-y pinch-zoom;
+  }
+
+  .v2s-main .markdown-reading-view > .markdown-preview-view {
+    padding-inline: 22px;
+  }
+
+  .v2s-main .markdown-reading-view > .markdown-preview-view > .markdown-preview-sizer {
+    padding-top: 24px;
+  }
+
+  .v2s .markdown-rendered .heading-collapse-indicator {
+    inset-inline-start: -21px;
+  }
+
+  .v2s .inline-title {
+    font-size: 1.8em;
+  }
+
+  .v2s-main .view-header-title-parent {
+    display: none;
   }
 
   .v2s-left,
@@ -641,7 +2354,6 @@ video.v2s-left-out {
     top: 0;
     bottom: 0;
     z-index: 0;
-    box-sizing: border-box;
     width: var(--v2s-side);
     border: 0;
     visibility: hidden;
@@ -668,12 +2380,10 @@ video.v2s-left-out {
   }
 
   .v2s-main {
-    position: relative;
     z-index: 1;
     overflow: hidden;
-    background-color: var(--background-primary, #fff);
     transition:
-      transform var(--v2s-slide) ease-out,
+      transform var(--v2s-slide) cubic-bezier(0.2, 0.8, 0.2, 1),
       border-radius var(--v2s-slide) ease-out,
       box-shadow var(--v2s-slide) ease-out;
   }
@@ -689,8 +2399,8 @@ video.v2s-left-out {
   .v2s-show-left .v2s-main,
   .v2s-show-right .v2s-main,
   .v2s-moving .v2s-main {
-    border-radius: 18px;
-    box-shadow: 0 0 32px rgba(0, 0, 0, 0.3);
+    border-radius: 20px;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.28);
   }
 
   /* With a finger on it, the note is where the finger is, at once */
@@ -704,7 +2414,7 @@ video.v2s-left-out {
     inset: 0;
     z-index: 30;
     display: block;
-    background-color: rgba(0, 0, 0, 0.25);
+    background-color: rgba(0, 0, 0, 0.18);
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--v2s-slide) ease-out;
@@ -720,6 +2430,10 @@ video.v2s-left-out {
     pointer-events: auto;
     transition: none;
   }
+
+  .v2s-modal.modal-container:has(> .prompt) {
+    padding-top: 12px;
+  }
 }
 
 @media (max-width: 750px) and (prefers-reduced-motion: reduce) {
@@ -728,28 +2442,24 @@ video.v2s-left-out {
   }
 }
 
-/* ---- The page of a locked site, before it is opened (lock.ts). The style sheets of Obsidian are locked as well, so it has colors of its own. ---- */
+/* ---- The page of a locked site, before it is opened (lock.ts) ---- */
 
-.v2s-lock-page {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
-  background: #ffffff;
-  color: #222222;
+body.v2s-lock-page {
+  min-height: 100dvh;
+  background-color: var(--v2s-bg-grouped);
 }
 
-.v2s-lock-page.theme-dark {
-  background: #1e1e1e;
-  color: #dadada;
+.theme-light.v2s-lock-page {
+  background-color: #f5f5f7;
 }
 
 .v2s-lock {
-  min-height: 100vh;
-  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
   padding: 24px;
-  box-sizing: border-box;
 }
 
 .v2s-lock-form {
@@ -757,45 +2467,114 @@ video.v2s-left-out {
   flex-direction: column;
   gap: 12px;
   width: 100%;
-  max-width: 320px;
+  max-width: 360px;
+  padding: 36px 28px 24px;
+  border-radius: 22px;
+  background-color: var(--v2s-bg-raised);
+  box-shadow: var(--v2s-shadow-card);
+  text-align: center;
+}
+
+.v2s-lock-mark {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 6px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #4aa3ff, #0a6cff);
+  box-shadow: 0 6px 16px rgba(0, 122, 255, 0.28);
+  color: #ffffff;
+}
+
+.v2s-lock-mark svg {
+  width: 30px;
+  height: 30px;
 }
 
 .v2s-lock-title {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 
-.v2s-lock-text,
-.v2s-lock-remember,
-.v2s-lock-said {
+.v2s-lock-text {
+  margin: -4px 0 6px;
+  color: var(--v2s-text-2);
   font-size: 14px;
-  opacity: 0.75;
+  line-height: 1.45;
+}
+
+.v2s-lock-input {
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--v2s-line-strong);
+  border-radius: 12px;
+  outline: none;
+  background-color: var(--v2s-bg);
+  color: var(--v2s-text);
+  font: inherit;
+  /* 16px or more: Safari on a phone zooms into a smaller field */
+  font-size: 16px;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.v2s-lock-input:focus {
+  border-color: var(--v2s-accent);
+  box-shadow: 0 0 0 4px var(--v2s-accent-soft);
+}
+
+.v2s-lock-remember {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--v2s-text-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.v2s-lock-remember input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--v2s-accent);
+}
+
+.v2s-lock-button {
+  height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background-color: var(--v2s-accent);
+  color: #ffffff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.v2s-lock-button:hover {
+  filter: brightness(1.08);
+}
+
+.v2s-lock-button:active {
+  filter: brightness(0.94);
+}
+
+.v2s-lock-button:disabled {
+  cursor: default;
+  filter: none;
+  opacity: 0.55;
 }
 
 .v2s-lock-said {
   min-height: 1.4em;
-}
-
-.v2s-lock-input,
-.v2s-lock-button {
-  font: inherit;
-  /* 16px or more: Safari on a phone zooms into a smaller field */
-  font-size: 16px;
-  padding: 9px 12px;
-  border-radius: 6px;
-  border: 1px solid rgba(128, 128, 128, 0.5);
-  background: transparent;
-  color: inherit;
-}
-
-.v2s-lock-button {
-  cursor: pointer;
-  background: #7c5cdb;
-  border-color: #7c5cdb;
-  color: #ffffff;
-}
-
-.v2s-lock-button:disabled {
-  opacity: 0.6;
-  cursor: default;
+  color: var(--v2s-text-2);
+  font-size: 13px;
+  line-height: 1.4;
 }

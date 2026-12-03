@@ -455,7 +455,7 @@ export class BuildModal extends Modal {
 
     contentEl.createEl("p", {
       cls: "vault-to-site-muted",
-      text: "The site looks like this Obsidian because it holds a copy of the style sheets that are loaded here: those of Obsidian, of the theme, of the snippets and of the plugins. They belong to their authors. Keep that in mind before putting a site where everyone can see it.",
+      text: "The site has a look of its own, light or dark as the device of the reader is set: no style sheet of Obsidian, of the theme, of a snippet or of another plugin goes into it. What it holds that is not of this plugin, the icons and what draws the formulas, is listed with its licenses in app/LICENSES.txt.",
     });
 
     new Setting(contentEl)

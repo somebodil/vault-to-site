@@ -175,7 +175,7 @@ export function propertiesView(props: PropertyEntry[], icons: Record<string, str
   };
 
   const container = el("div", { cls: "metadata-container", attr: { tabindex: "-1", "data-property-count": String(props.length) } });
-  const indicator = el("div", { cls: "collapse-indicator collapse-icon" }, iconNodes(icons["right-triangle"] ?? ""));
+  const indicator = el("div", { cls: "collapse-indicator collapse-icon" }, iconNodes(icons["chevron-down"] ?? ""));
   const heading = el("div", { cls: "metadata-properties-heading", attr: { tabindex: "0", role: "button" } }, [indicator, el("div", { cls: "metadata-properties-title", text: "Properties" })]);
   const fold = (): void => {
     indicator.classList.toggle("is-collapsed", container.classList.toggle("is-collapsed"));

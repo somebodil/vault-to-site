@@ -1,7 +1,7 @@
 import { noteLines } from "../lines.ts";
 import type { LockKeys } from "../lock.ts";
 import { fileAddress, lineAddress, readNoteAddress, type NotePage, type NotePlace, type SearchPart, type SiteGlobal, type SiteIndex } from "../site-format.ts";
-import { el, iconButton, kept, loadData, setIcon } from "./dom.ts";
+import { chosenTheme, el, iconButton, kept, loadData, setIcon } from "./dom.ts";
 import { missingParts, type Haystack } from "./find.ts";
 import { createFind } from "./find-in-files.ts";
 import { addFolding, foldCallout, openCallouts, unfoldFor } from "./fold.ts";
@@ -137,13 +137,11 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
         };
   const icons = index.icons;
   const body = document.body;
-  body.setAttribute("style", index.bodyStyle);
-  body.classList.add("obsidian-app", "show-view-header", "v2s");
+  body.classList.add("v2s");
   body.classList.toggle("show-inline-title", index.inlineTitle);
-  body.classList.add(index.system);
 
-  // ---- Look: dark or light, as Obsidian was when the site was built, until the reader chooses ----
-  let theme = kept.get("theme") ?? index.theme;
+  // ---- Look: dark or light, as the device is set, until the reader chooses ----
+  let theme = chosenTheme();
   const themeButton = iconButton(icons, "sun", "Dark or light", () => {
     theme = theme === "dark" ? "light" : "dark";
     kept.set("theme", theme);
@@ -158,6 +156,13 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
     onLook.forEach((tell) => tell());
   };
   applyTheme();
+  // The device changes its look, as at night: the site follows it, unless the reader chose one
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (kept.get("theme") === null) {
+      theme = chosenTheme();
+      applyTheme();
+    }
+  });
 
   /** The id of the note that is shown, or empty */
   let current = "";
@@ -249,13 +254,13 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
 
   // ---- Frame ----
   const openFolders = new Set<string>(readList(kept.get("folders")));
-  const tree = treeView(root, index, icons["right-triangle"] ?? "", openFolders, () => {
+  const tree = treeView(root, index, icons["chevron-down"] ?? "", openFolders, () => {
     kept.set("folders", JSON.stringify([...openFolders]));
   });
   const sizer = el("div", { cls: "markdown-preview-sizer markdown-preview-section" });
   const viewClass = index.viewClass;
   const canFold = (what: "headings" | "lists"): boolean => ` ${viewClass} `.includes(` allow-fold-${what} `);
-  const triangle = icons["right-triangle"] ?? "";
+  const triangle = icons["chevron-down"] ?? "";
   // A box of a task or of a property shows what the note says. It is not for ticking: nothing would keep the tick.
   document.addEventListener(
     "click",
@@ -359,7 +364,7 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
   const backlinks = el("div");
 
   // ---- Graphs: the one of the note that is open, at the side, and the one of the whole site ----
-  // A color is a variable of the style sheets of Obsidian. An element is given it, and the browser says what it paints.
+  // A color is a variable of the style sheet of the site. An element is given it, and the browser says what it paints.
   const probe = el("span", { attr: { style: "display: none" } });
   body.appendChild(probe);
   const graphHost = {

@@ -1,6 +1,6 @@
 import { canLock, fromBase64, lockKeys, type LockKeys, masterKey, toBase64, unlock, unlockText } from "../lock.ts";
 import { LOCKED_FILES, LOCKED_INDEX, LOCKED_STYLES, type LockedSite, type SiteIndex } from "../site-format.ts";
-import { el, kept, loadData } from "./dom.ts";
+import { chosenTheme, el, loadData } from "./dom.ts";
 
 /**
  * The page of a locked site: it asks for the password, opens the list of
@@ -62,22 +62,21 @@ async function opened(site: LockedSite, master: Uint8Array<ArrayBuffer>): Promis
 
 /**
  * Opens a locked site: with the key the browser kept, or with the password
- * the reader gives. Then the style sheets of Obsidian are taken in, which
- * are locked as well, and the site starts.
+ * the reader gives. Then the style sheet of the formulas is taken in, which
+ * is locked as well, and the site starts.
  */
 export function openLocked(site: LockedSite, start: (index: SiteIndex, keys: LockKeys) => void): void {
   const body = document.body;
-  const theme = kept.get("theme") ?? site.theme;
-  body.classList.add("v2s-lock-page", theme === "dark" ? "theme-dark" : "theme-light");
+  body.classList.add("v2s-lock-page", chosenTheme() === "dark" ? "theme-dark" : "theme-light");
 
   const go = async (found: { keys: LockKeys; index: SiteIndex }): Promise<void> => {
     try {
       const sheet = el("style", { text: await lockedData(found.keys, LOCKED_STYLES) });
-      // Before the sheet of the site, which is written to come after those of Obsidian
+      // Before the sheet of the site, as the page of a site that is not locked has it
       const own = document.querySelector('link[href="app/viewer.css"]');
       (own?.parentNode ?? document.head).insertBefore(sheet, own);
     } catch {
-      // Without the look of Obsidian the notes can still be read
+      // Without it a formula is drawn with other fonts, and can still be read
     }
     body.classList.remove("v2s-lock-page", "theme-dark", "theme-light");
     body.querySelector(".v2s-lock")?.remove();
@@ -91,6 +90,7 @@ export function openLocked(site: LockedSite, start: (index: SiteIndex, keys: Loc
     const button = el("button", { cls: "v2s-lock-button", text: "Unlock", attr: { type: "submit" } });
     const said = el("div", { cls: "v2s-lock-said", attr: { role: "alert" } });
     const form = el("form", { cls: "v2s-lock-form" }, [
+      el("div", { cls: "v2s-lock-mark", attr: { "aria-hidden": "true" } }, [lockMark()]),
       el("div", { cls: "v2s-lock-title", text: "This site is locked" }),
       el("div", { cls: "v2s-lock-text", text: "Give the password to read it." }),
       input,
@@ -259,4 +259,25 @@ export function lockedFiles(keys: LockKeys, index: SiteIndex): LockedFiles {
     }
   };
   return { url, take };
+}
+
+/** A padlock, drawn here: the page that asks for the password has no icons, which are locked with the rest */
+function lockMark(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 32 32");
+  svg.setAttribute("width", "32");
+  svg.setAttribute("height", "32");
+  const shackle = document.createElementNS(ns, "path");
+  shackle.setAttribute("d", "M10 14v-3.5a6 6 0 0 1 12 0V14");
+  shackle.setAttribute("fill", "none");
+  shackle.setAttribute("stroke", "currentColor");
+  shackle.setAttribute("stroke-width", "2.6");
+  shackle.setAttribute("stroke-linecap", "round");
+  const body = document.createElementNS(ns, "rect");
+  for (const [name, value] of [["x", "6"], ["y", "13.5"], ["width", "20"], ["height", "15"], ["rx", "4"], ["fill", "currentColor"]]) {
+    body.setAttribute(name, value);
+  }
+  svg.append(shackle, body);
+  return svg;
 }

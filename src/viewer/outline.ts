@@ -46,7 +46,7 @@ export interface OutlineHost {
  */
 export function outlineView(host: OutlineHost): { el: HTMLElement; button: HTMLElement; draw(headings: readonly (readonly [number, string])[]): void } {
   const { icons } = host;
-  const triangle = icons["right-triangle"] ?? "";
+  const triangle = icons["chevron-down"] ?? "";
   const list = el("div", { cls: "v2s-outline" });
   let isAllFolded = host.isAllFolded;
 

@@ -55,21 +55,11 @@ export interface SiteIndex {
   files: Record<string, FileEntry>;
   /** How many parts the text to search in has */
   searchParts: number;
-  /** The look Obsidian had when the site was built */
-  theme: "dark" | "light";
   /** True when Obsidian shows the name of a note above its text */
   inlineTitle: boolean;
   /** The classes the reading view of Obsidian had by its settings, as the ones that let headings and lists fold */
   viewClass: string;
-  /** The inline style of the body of Obsidian: the size of the text, the accent color */
-  bodyStyle: string;
-  /**
-   * The class Obsidian has for the system the site was built on: `mod-macos`,
-   * `mod-windows` or `mod-linux`. Its style sheets set some sizes and colors by
-   * it, as the roundness of buttons.
-   */
-  system: string;
-  /** Icons of Obsidian as SVG, by name */
+  /** Icons as SVG, by name: those of Lucide that Obsidian has (ISC License, app/LICENSES.txt) */
   icons: Record<string, string>;
 }
 
@@ -101,15 +91,15 @@ export interface LockedSite {
   salt: string;
   /** Rounds of PBKDF2 that make the key of the password */
   rounds: number;
-  /** The look Obsidian had: the page that asks for the password has it */
-  theme: "dark" | "light";
   /** The list of what there is (`SiteIndex`) as JSON, locked, as base64 */
   index: string;
 }
 
 /** The path the list of a locked site is locked with */
 export const LOCKED_INDEX = "data/index.js";
-/** Where a locked site has the style sheets of Obsidian: a document of the data, as they name notes in the rules of a snippet */
+/** The style sheet of the formulas (MathJax), with the fonts of its signs next to it in `app/res/` */
+export const MATH_STYLES = "app/math.css";
+/** Where a locked site has the style sheet of the formulas: a document of the data, as the signs it names say a little of them */
 export const LOCKED_STYLES = "data/c/0.html";
 /** The folder a locked site has its pictures and other files in, each a document of the data */
 export const LOCKED_FILES = "data/a/";
@@ -185,7 +175,7 @@ export function readNoteAddress(address: string): NotePlace {
 
 /** The names of the icons the site takes from Obsidian */
 export const ICON_NAMES = [
-  "right-triangle",
+  "chevron-down",
   "maximize-2",
   "search",
   "sidebar-left",

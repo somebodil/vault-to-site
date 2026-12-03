@@ -8,6 +8,7 @@ import {
   LOCKED_INDEX,
   LOCKED_STYLES,
   type LockedSite,
+  MATH_STYLES,
   type NoteEntry,
   noteAddress,
   type NotePage,
@@ -22,12 +23,13 @@ import { FolderOutput, isSiteArchive, MARKER, markerText, type SiteOutput, ZipOu
 import { planSite } from "./plan.ts";
 import { siteReadme } from "./readme.ts";
 import { headingOf, renderNote, resourceMap, type RenderContext } from "./render.ts";
-import { captureScriptFonts, captureStyles } from "./styles.ts";
+import { captureMath } from "./styles.ts";
 import { shownValue, shownWords, soleLink } from "./words.ts";
 import { severalAtATime } from "./workers.ts";
 
 declare const VIEWER_JS: string;
 declare const VIEWER_CSS: string;
+declare const LICENSES_TXT: string;
 declare const FRAME_JS: string;
 
 /** Called as the build goes on: how much is done, of how much, and what is being worked on */
@@ -312,27 +314,18 @@ async function build(
         throw new Error(`${String(failed.length)} notes could not be drawn: ${failed.map((one) => `${one.path} (${one.message})`).join("; ")}. The site was not finished.`);
       }
 
-      // After the notes: drawing a formula adds styles for the signs it uses
+      // After the notes: drawing a formula adds the styles of the signs it uses. That sheet of MathJax is the
+      // only one taken from Obsidian: the site has a look of its own (viewer.css).
       progress(done, total, "Styles");
-      // A rule of a snippet can pick an element by the name of a note, as one that hides its tab
-      const outside = mentionFinder(
-        app.vault
-          .getMarkdownFiles()
-          .map((file) => file.path)
-          .filter((path) => !noteIds.has(path)),
-      );
-      const styles = await captureStyles(doc, (text) => outside.names(text));
-      const fonts = await captureScriptFonts(doc, app.vault.adapter, normalizePath(app.vault.configDir + "/fonts"));
-      const sheet = styles.css + fonts.css;
+      const math = await captureMath(doc);
       if (sealed === null) {
-        await output.text("app/obsidian.css", sheet);
+        await output.text(MATH_STYLES, math.css);
       } else {
-        // A rule of a snippet may name a note. The page takes the sheet in as a part of itself, so what the
-        // sheet uses is named from the page, not from the folder of the sheet. The fonts and signs it uses
-        // stay as they are: they are of Obsidian and of the theme.
-        await output.text(LOCKED_STYLES, dataDocument(await lockText(sealed.keys, LOCKED_STYLES, sheet.replaceAll('url("res/', 'url("app/res/'))));
+        // Which signs the formulas use says a little of them. The page takes the sheet in as a part of
+        // itself, so what the sheet uses is named from the page, not from the folder of the sheet.
+        await output.text(LOCKED_STYLES, dataDocument(await lockText(sealed.keys, LOCKED_STYLES, math.css.replaceAll('url("res/', 'url("app/res/'))));
       }
-      for (const resource of [...styles.resources, ...fonts.resources]) {
+      for (const resource of math.resources) {
         await output.binary("app/" + resource.name, resource.bytes);
       }
       done++;
@@ -379,21 +372,18 @@ async function build(
       notes,
       files: layout.entries,
       searchParts: partCount,
-      theme: doc.body.classList.contains("theme-dark") ? "dark" : "light",
       inlineTitle: doc.body.classList.contains("show-inline-title"),
       viewClass,
-      bodyStyle: doc.body.getAttribute("style") ?? "",
-      // As Obsidian has it on a computer. On an iPhone or an iPad Obsidian counts as on a Mac, as Platform says.
-      system: Platform.isMacOS ? "mod-macos" : Platform.isWin ? "mod-windows" : "mod-linux",
       icons,
     };
     if (sealed === null) {
       await output.text("data/index.js", `__site.index(${JSON.stringify(index)});\n`);
     } else {
-      const locked: LockedSite = { v: 1, salt: sealed.salt, rounds: LOCK_ROUNDS, theme: index.theme, index: await lockText(sealed.keys, LOCKED_INDEX, JSON.stringify(index)) };
+      const locked: LockedSite = { v: 1, salt: sealed.salt, rounds: LOCK_ROUNDS, index: await lockText(sealed.keys, LOCKED_INDEX, JSON.stringify(index)) };
       await output.text("data/index.js", `__site.locked(${JSON.stringify(locked)});\n`);
     }
     await output.text("app/viewer.css", VIEWER_CSS);
+    await output.text("app/LICENSES.txt", LICENSES_TXT);
     await output.text("app/viewer.js", VIEWER_JS);
     await output.text("app/frame.js", FRAME_JS);
     // The page itself comes last: a folder without it is not taken for a site
@@ -481,12 +471,12 @@ function viewClasses(app: App): string {
 }
 
 /**
- * @param name the name of the vault, or null for a locked site: its page says nothing of the vault, and has the style sheets of Obsidian only once it is opened
+ * @param name the name of the vault, or null for a locked site: its page says nothing of the vault, and has the style sheet of the formulas only once it is opened
  * @param language the language Obsidian is set to: the browser chooses fonts and breaks words by it, as Obsidian does
  */
 function indexHtml(name: string | null, language: string): string {
   const title = (name ?? "Locked").replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  const sheet = name === null ? "" : '<link rel="stylesheet" href="app/obsidian.css">\n';
+  const sheet = name === null ? "" : `<link rel="stylesheet" href="${MATH_STYLES}">\n`;
   const lang = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(language) ? language : "en";
   return `<!doctype html>
 <html lang="${lang}">

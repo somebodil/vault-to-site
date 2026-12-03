@@ -54,10 +54,10 @@ export function graphView(host: GraphHost): GraphView {
 
   const readColors = (): void => {
     colors = {
-      node: host.color("--graph-node", "var(--text-muted, #888)"),
-      focus: host.color("--graph-node-focused", "var(--text-accent, #7c3aed)"),
-      line: host.color("--graph-line", "var(--background-modifier-border, #ccc)"),
-      text: host.color("--graph-text", "var(--text-normal, #222)"),
+      node: host.color("--v2s-graph-node", "#8e8e93"),
+      focus: host.color("--v2s-graph-focus", "#007aff"),
+      line: host.color("--v2s-graph-line", "#d1d1d6"),
+      text: host.color("--v2s-graph-text", "#1d1d1f"),
     };
     font = getComputedStyle(container).fontFamily || font;
   };
