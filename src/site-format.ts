@@ -174,4 +174,6 @@ export const ICON_NAMES = [
   "case-sensitive",
   "regex",
   "ban",
+  "chevrons-down-up",
+  "chevrons-up-down",
 ] as const;

@@ -9,12 +9,14 @@ import { graphView } from "./graph.ts";
 import { dressEmbeds, dressLists, dressPdfs } from "./dress.ts";
 import { ACTIONS, defaultsOf, hotkeyOf, isTyped, readHotkeys, sameHotkey, writeHotkeys, type Action, type Hotkey } from "./hotkeys.ts";
 import { lineView } from "./line-view.ts";
+import { outlineView } from "./outline.ts";
 import { copyText, fileView, findHeading, noteBlocks, noteNodes, noteOfAddress, propertiesView, sameAddress, titleOf } from "./note.ts";
 import { watchPreviews } from "./preview.ts";
 import { closePrompt } from "./prompt.ts";
 import { openSettings } from "./settings.ts";
 import { watchSwipe, type Side } from "./swipe.ts";
 import { buildTree, homeNote, treeView } from "./tree.ts";
+import { zoomDiagrams } from "./zoom.ts";
 
 /**
  * The script of the site. It draws a frame like that of Obsidian, with the
@@ -257,6 +259,7 @@ function start(index: SiteIndex): void {
     dressLists(view, triangle, canFoldLists);
     dressEmbeds(view, icons["maximize-2"] ?? "");
     dressPdfs(view);
+    zoomDiagrams(view);
   };
   const lines = lineView({
     scroller,
@@ -302,7 +305,25 @@ function start(index: SiteIndex): void {
   };
   const titleParent = el("div", { cls: "view-header-title-parent" });
   const title = el("div", { cls: "view-header-title" });
-  const outline = el("div");
+  /** The headings of the note that is shown, as the outline has them */
+  let outlineHeadings: [number, string][] = [];
+  const outline = outlineView({
+    icons,
+    isAllFolded: kept.get("outline") === "folded",
+    keepAllFolded: (on) => kept.set("outline", on ? "folded" : "open"),
+    go(at) {
+      // The heading with this text, and of several with the same text the one that has as many of them before it.
+      // A heading on the page that the list does not know, as one inside a callout, does not shift the others.
+      const text = outlineHeadings[at]?.[1] ?? "";
+      const before = outlineHeadings.slice(0, at).filter(([, other]) => other === text).length;
+      const same = ownHeadings().filter((h) => (h.getAttribute("data-heading") ?? h.textContent.trim()) === text);
+      const target = same[before] ?? same[0] ?? ownHeadings()[at];
+      if (target !== undefined) {
+        bring(target, "start");
+      }
+      closeOnNarrow();
+    },
+  });
   const backlinks = el("div");
 
   // ---- Graphs: the one of the note that is open, at the side, and the one of the whole site ----
@@ -365,8 +386,8 @@ function start(index: SiteIndex): void {
     el("div", { cls: "v2s-left-bottom" }, [iconButton(icons, "settings", "Settings", () => openSettings(settingsHost))]),
   ]);
   const right = el("div", { cls: "v2s-right" }, [
-    el("div", { cls: "v2s-pane-title", text: "Outline" }),
-    outline,
+    el("div", { cls: "v2s-pane-title" }, [el("span", { text: "Outline" }), outline.button]),
+    outline.el,
     el("div", { cls: "v2s-pane-title", text: "Backlinks" }),
     backlinks,
     el("div", { cls: "v2s-pane-title", text: "Graph" }),
@@ -638,30 +659,8 @@ function start(index: SiteIndex): void {
     findHeading(ownHeadings(), (h) => h.getAttribute("data-heading") ?? h.textContent.trim(), heading);
 
   const drawOutline = (headings: [number, string][]): void => {
-    if (headings.length === 0) {
-      outline.replaceChildren(el("div", { cls: "pane-empty", text: "No headings found." }));
-      return;
-    }
-    const least = Math.min(...headings.map(([level]) => level));
-    outline.replaceChildren(
-      ...headings.map(([level, text], at) => {
-        const row = el("div", { cls: "tree-item-self is-clickable", attr: { style: `padding-inline-start: ${String(8 + (level - least) * 16)}px` } }, [
-          el("div", { cls: "tree-item-inner", text }),
-        ]);
-        row.addEventListener("click", () => {
-          // The heading with this text, and of several with the same text the one that has as many of them before it.
-          // A heading on the page that the list does not know, as one inside a callout, does not shift the others.
-          const before = headings.slice(0, at).filter(([, other]) => other === text).length;
-          const same = ownHeadings().filter((h) => (h.getAttribute("data-heading") ?? h.textContent.trim()) === text);
-          const target = same[before] ?? same[0] ?? ownHeadings()[at];
-          if (target !== undefined) {
-            bring(target, "start");
-          }
-          closeOnNarrow();
-        });
-        return el("div", { cls: "tree-item" }, [row]);
-      }),
-    );
+    outlineHeadings = headings;
+    outline.draw(headings);
   };
 
   const drawBacklinks = (id: string): void => {

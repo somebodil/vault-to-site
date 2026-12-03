@@ -260,10 +260,20 @@ video.v2s-left-out {
 }
 
 .v2s-pane-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
   padding: 12px 8px 4px;
   color: var(--text-muted, #777);
   font-size: var(--font-ui-small, 13px);
   font-weight: var(--font-semibold, 600);
+}
+
+/* The button that folds or opens the whole outline, in the line of its title (outline.ts) */
+.v2s-pane-title .clickable-icon {
+  margin-block: -6px;
+  padding: 4px;
 }
 
 .v2s-scrim {
