@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ACTIONS, hotkeyOf, hotkeyText, isInUse, isTyped, keyOf, readHotkeys, sameHotkey, writeHotkeys, type Hotkey } from "./hotkeys.ts";
+import { ACTIONS, defaultsOf, forSystem, hotkeyOf, hotkeyText, isDefault, isInUse, isTyped, keyOf, readHotkeys, sameHotkey, writeHotkeys, type Hotkey, type Hotkeys } from "./hotkeys.ts";
 
 const press = (code: string, key: string, held: { ctrl?: boolean; meta?: boolean; alt?: boolean; shift?: boolean } = {}) => ({
   code,
@@ -21,6 +21,9 @@ describe("keyOf", () => {
     assert.equal(keyOf("KeyF", "Process"), null);
     assert.equal(keyOf("Digit1", "!"), "1");
     assert.equal(keyOf("Slash", "/"), "/");
+    // With Shift held, the key [ types {
+    assert.equal(keyOf("BracketLeft", "{"), "[");
+    assert.equal(keyOf("BracketRight", "}"), "]");
     assert.equal(keyOf("F5", "F5"), "F5");
     assert.equal(keyOf("ArrowUp", "ArrowUp"), "ArrowUp");
   });
@@ -75,18 +78,57 @@ describe("hotkeys", () => {
   });
 });
 
+describe("the sides", () => {
+  const left = (isMac: boolean): Hotkey => defaultsOf("left", isMac)[0];
+  const right = (isMac: boolean): Hotkey => defaultsOf("right", isMac)[0];
+
+  it("open and close with Ctrl, Shift and a bracket, on a Mac too", () => {
+    for (const isMac of [true, false]) {
+      assert.equal(sameHotkey(left(isMac), hotkeyOf(press("BracketLeft", "{", { ctrl: true, shift: true }), isMac) as Hotkey), true, `Mac: ${String(isMac)}`);
+      assert.equal(sameHotkey(right(isMac), hotkeyOf(press("BracketRight", "}", { ctrl: true, shift: true }), isMac) as Hotkey), true, `Mac: ${String(isMac)}`);
+    }
+    // Cmd on a Mac is not Ctrl: with Shift and a bracket it is the browser's, for its tabs
+    assert.equal(sameHotkey(left(true), hotkeyOf(press("BracketLeft", "{", { meta: true, shift: true }), true) as Hotkey), false);
+  });
+
+  it("are written as each system writes Ctrl", () => {
+    assert.equal(hotkeyText(left(true), true), "⌃⇧[");
+    assert.equal(hotkeyText(right(false), false), "Ctrl + Shift + ]");
+  });
+});
+
+describe("forSystem", () => {
+  it("makes the key that is held in one way only Mod", () => {
+    assert.deepEqual(forSystem({ modifiers: ["Ctrl", "Shift"], key: "[" }, false), { modifiers: ["Mod", "Shift"], key: "[" });
+    assert.deepEqual(forSystem({ modifiers: ["Ctrl", "Shift"], key: "[" }, true), { modifiers: ["Ctrl", "Shift"], key: "[" });
+    assert.deepEqual(forSystem({ modifiers: ["Meta"], key: "K" }, true), { modifiers: ["Mod"], key: "K" });
+    assert.deepEqual(forSystem({ modifiers: ["Mod", "Ctrl"], key: "K" }, false), { modifiers: ["Mod"], key: "K" });
+  });
+});
+
 describe("readHotkeys and writeHotkeys", () => {
   it("give the defaults when nothing is kept, or what is kept cannot be read", () => {
     for (const saved of [null, "", "not json", "[]", '{"search": "x"}', '{"search": [{"key": "F", "modifiers": ["Hyper"]}]}']) {
-      assert.deepEqual(readHotkeys(saved).search, ACTIONS.search.defaults, String(saved));
+      const hotkeys = readHotkeys(saved, false);
+      for (const action of Object.keys(ACTIONS) as (keyof typeof ACTIONS)[]) {
+        assert.deepEqual(hotkeys[action], defaultsOf(action, false), `${String(saved)}: ${action}`);
+      }
     }
   });
 
   it("keep only what the reader changed, and read it back", () => {
-    const changed = { search: [{ modifiers: ["Mod"], key: "K" }] as Hotkey[] };
-    assert.deepEqual(readHotkeys(writeHotkeys(changed)), changed);
-    assert.equal(writeHotkeys({ search: ACTIONS.search.defaults }), "{}");
-    // No key at all is a choice too
-    assert.deepEqual(readHotkeys(writeHotkeys({ search: [] })).search, []);
+    for (const isMac of [true, false]) {
+      // No key at all is a choice too
+      const changed: Hotkeys = { search: [{ modifiers: ["Mod"], key: "K" }], left: defaultsOf("left", isMac), right: [] };
+      assert.equal(writeHotkeys(changed, isMac), '{"search":[{"modifiers":["Mod"],"key":"K"}],"right":[]}');
+      assert.deepEqual(readHotkeys(writeHotkeys(changed, isMac), isMac), changed);
+      assert.equal(writeHotkeys(readHotkeys(null, isMac), isMac), "{}");
+    }
+  });
+
+  it("take a default pressed again on the same system as the default", () => {
+    // Ctrl pressed on Windows is Mod there
+    assert.equal(isDefault("left", [{ modifiers: ["Mod", "Shift"], key: "[" }], false), true);
+    assert.equal(isDefault("left", [{ modifiers: ["Mod", "Shift"], key: "[" }], true), false);
   });
 });

@@ -5,7 +5,7 @@ import { haystack, missingParts, type Haystack } from "./find.ts";
 import { addFolding, foldCallout, openCallouts, unfoldFor } from "./fold.ts";
 import { graphView } from "./graph.ts";
 import { dressEmbeds, dressLists, dressPdfs } from "./dress.ts";
-import { ACTIONS, hotkeyOf, isTyped, readHotkeys, sameHotkey, writeHotkeys, type Action, type Hotkey } from "./hotkeys.ts";
+import { ACTIONS, defaultsOf, hotkeyOf, isTyped, readHotkeys, sameHotkey, writeHotkeys, type Action, type Hotkey } from "./hotkeys.ts";
 import { lineView } from "./line-view.ts";
 import { copyText, fileView, findHeading, noteBlocks, noteNodes, noteOfAddress, propertiesView, sameAddress, titleOf } from "./note.ts";
 import { watchPreviews } from "./preview.ts";
@@ -262,14 +262,14 @@ function start(index: SiteIndex): void {
 
   // ---- What the reader sets, kept by the browser: the keys ----
   const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
-  let hotkeys = readHotkeys(kept.get("hotkeys"));
+  let hotkeys = readHotkeys(kept.get("hotkeys"), isMac);
   const settingsHost = {
     icons,
     isMac,
     hotkeys: () => hotkeys,
     setHotkeys(action: Action, keys: Hotkey[] | null) {
-      hotkeys = { ...hotkeys, [action]: keys ?? ACTIONS[action].defaults };
-      kept.set("hotkeys", writeHotkeys(hotkeys));
+      hotkeys = { ...hotkeys, [action]: keys ?? defaultsOf(action, isMac) };
+      kept.set("hotkeys", writeHotkeys(hotkeys, isMac));
     },
   };
   const titleParent = el("div", { cls: "view-header-title-parent" });
@@ -763,6 +763,12 @@ function start(index: SiteIndex): void {
     { passive: true },
   );
 
+  /** What the keys of each action start (hotkeys.ts): the same as its button */
+  const run: Record<Action, () => void> = {
+    search: () => search.open(""),
+    left: () => toggle("left"),
+    right: () => toggle("right"),
+  };
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       search.close();
@@ -777,9 +783,10 @@ function start(index: SiteIndex): void {
     if (isTyping && isTyped(pressed)) {
       return;
     }
-    if (hotkeys.search.some((hotkey) => sameHotkey(hotkey, pressed))) {
+    const action = (Object.keys(ACTIONS) as Action[]).find((each) => hotkeys[each].some((hotkey) => sameHotkey(hotkey, pressed)));
+    if (action !== undefined) {
       event.preventDefault();
-      search.open("");
+      run[action]();
     }
   });
 

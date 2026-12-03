@@ -13,9 +13,15 @@ export interface Hotkey {
   key: string;
 }
 
-/** What a key can start, with the keys it has to begin with */
+/**
+ * What a key can start, with the keys it has to begin with, in the order of
+ * the settings. The sides are Ctrl and not Cmd on a Mac too: with Cmd, Shift
+ * and a bracket a browser goes to another tab.
+ */
 export const ACTIONS = {
   search: { name: "Search", defaults: [{ modifiers: ["Mod", "Shift"], key: "F" }] as Hotkey[] },
+  left: { name: "Toggle left sidebar", defaults: [{ modifiers: ["Ctrl", "Shift"], key: "[" }] as Hotkey[] },
+  right: { name: "Toggle right sidebar", defaults: [{ modifiers: ["Ctrl", "Shift"], key: "]" }] as Hotkey[] },
 };
 
 export type Action = keyof typeof ACTIONS;
@@ -88,6 +94,23 @@ export function hotkeyOf(event: Pick<KeyboardEvent, "code" | "key" | "ctrlKey" |
   return { modifiers: held.filter(([isHeld]) => isHeld).map(([, modifier]) => modifier), key };
 }
 
+/**
+ * A hotkey as `hotkeyOf` gives it on this system, which names a key that is
+ * held in one way only: Ctrl is Mod where Mod is Ctrl, and Meta is Mod where
+ * Mod is Cmd. A hotkey written for every system, as a default with Ctrl, is
+ * then the same as the one pressed.
+ */
+export function forSystem(hotkey: Hotkey, isMac: boolean): Hotkey {
+  const same: Modifier = isMac ? "Meta" : "Ctrl";
+  if (!hotkey.modifiers.includes(same)) {
+    return hotkey;
+  }
+  return { ...hotkey, modifiers: [...new Set(hotkey.modifiers.map((modifier) => (modifier === same ? "Mod" : modifier)))] };
+}
+
+/** The defaults of an action, as this system presses them */
+export const defaultsOf = (action: Action, isMac: boolean): Hotkey[] => ACTIONS[action].defaults.map((hotkey) => forSystem(hotkey, isMac));
+
 export function sameHotkey(a: Hotkey, b: Hotkey): boolean {
   return a.key === b.key && a.modifiers.length === b.modifiers.length && a.modifiers.every((modifier) => b.modifiers.includes(modifier));
 }
@@ -136,8 +159,12 @@ function isHotkey(value: unknown): value is Hotkey {
   );
 }
 
-/** The keys of each action from what the browser kept (`writeHotkeys`): an action that is not there, or that is not readable, has its defaults */
-export function readHotkeys(saved: string | null): Hotkeys {
+/**
+ * The keys of each action from what the browser kept (`writeHotkeys`), as
+ * this system presses them: an action that is not there, or that is not
+ * readable, has its defaults.
+ */
+export function readHotkeys(saved: string | null, isMac: boolean): Hotkeys {
   let kept: unknown = null;
   try {
     kept = JSON.parse(saved ?? "null");
@@ -147,23 +174,23 @@ export function readHotkeys(saved: string | null): Hotkeys {
   const hotkeys = {} as Hotkeys;
   for (const action of Object.keys(ACTIONS) as Action[]) {
     const own: unknown = typeof kept === "object" && kept !== null ? (kept as Record<string, unknown>)[action] : undefined;
-    hotkeys[action] = Array.isArray(own) && own.every(isHotkey) ? own : ACTIONS[action].defaults;
+    hotkeys[action] = Array.isArray(own) && own.every(isHotkey) ? own.map((hotkey) => forSystem(hotkey, isMac)) : defaultsOf(action, isMac);
   }
   return hotkeys;
 }
 
 /** What the browser keeps of the keys: only the actions the reader changed, so that a new default reaches the others */
-export function writeHotkeys(hotkeys: Hotkeys): string {
+export function writeHotkeys(hotkeys: Hotkeys, isMac: boolean): string {
   const changed: Partial<Hotkeys> = {};
   for (const action of Object.keys(ACTIONS) as Action[]) {
-    if (!isDefault(action, hotkeys[action])) {
+    if (!isDefault(action, hotkeys[action], isMac)) {
       changed[action] = hotkeys[action];
     }
   }
   return JSON.stringify(changed);
 }
 
-export function isDefault(action: Action, hotkeys: readonly Hotkey[]): boolean {
-  const defaults = ACTIONS[action].defaults;
+export function isDefault(action: Action, hotkeys: readonly Hotkey[], isMac: boolean): boolean {
+  const defaults = defaultsOf(action, isMac);
   return hotkeys.length === defaults.length && hotkeys.every((hotkey, at) => defaults[at] !== undefined && sameHotkey(hotkey, defaults[at]));
 }

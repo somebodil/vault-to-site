@@ -41,7 +41,7 @@ export function openSettings(host: SettingsHost): void {
         list.appendChild(el("span", { cls: "setting-hotkey mod-empty", text: "Blank" }));
       }
       const buttons: HTMLElement[] = [];
-      if (!isDefault(action, keys)) {
+      if (!isDefault(action, keys, isMac)) {
         const restore = iconButton(icons, "rotate-ccw", "Restore default", () => {
           host.setHotkeys(action, null);
           draw();
