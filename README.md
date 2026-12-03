@@ -111,10 +111,10 @@ The file holds the settings of the dialog under the names `ticks`, `exclude`, `p
 - **The note it opens with**: a note called `index` at the top of the site, as a web server opens `index.html`. Without one, the first note at the top of the list, in the order of its names.
 - **The note** in the middle, as Obsidian draws it in reading view: callouts, tables, code, formulas, diagrams, embeds, footnotes, properties
 - **The outline, the backlinks and the graph** of the note on the right: the note with the notes it links to and the notes that link to it
-  - **The outline folds** as in Obsidian: the triangle before a heading folds the headings under it, and the button beside the title folds or opens them all. Folded all, the outline stays so for the next notes, and the browser keeps it, until a heading is opened again.
+  - **The outline folds** as in Obsidian: the chevron before a heading folds the headings under it, and the button beside the title folds or opens them all. Folded all, the outline stays so for the next notes, and the browser keeps it, until a heading is opened again.
 - **The graph of the whole site**, from a button above the note. It can be moved and sized; the note under the pointer shows its name and its links, and a click opens it.
 - **The note of a link** in a small window while the pointer rests on the link, as the page preview of Obsidian
-- **Headings that fold**, with the triangle before a heading
+- **Headings that fold**, with the chevron before a heading
 - **Diagrams that zoom**, as in Obsidian: a Mermaid diagram that is drawn smaller than its size, to fit the note, has buttons to zoom in, to zoom out and to go back. A zoomed diagram moves with the mouse or a finger. `Ctrl` or `Cmd` with the wheel, two fingers, a double click, and `+`, `-`, `0` and the arrows on a diagram that has the focus zoom it too. The buttons show and hide as the width of the window changes.
 - **Go to file**: the notes and files of the site by their names, as the files on the left have them. Press `Cmd+Shift+P` on a Mac, `Ctrl+Shift+P` elsewhere, or the button above the files. A query with a slash, as `systems/dns`, looks at the folders as well.
 - **Find in files**: every line of every note that has a text, with its note and its number, and under them the lines around the one that is selected. Press `Cmd+Shift+F` on a Mac, `Ctrl+Shift+F` elsewhere, or the button above the note.
