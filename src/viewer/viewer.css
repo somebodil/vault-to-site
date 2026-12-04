@@ -1384,14 +1384,18 @@ body.v2s:not(.show-inline-title) .mod-header:not(:has(.metadata-container)) {
   gap: 4px;
 }
 
+/* A value too long for its line, as an address on a phone, breaks inside its pill and stays in the box */
 .v2s .multi-select-pill {
   display: inline-flex;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
   padding: 0 9px;
-  border-radius: 999px;
+  border-radius: 11px;
   background-color: var(--v2s-fill);
   font-size: 13px;
   line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 
 /* ---- Embeds: a note inside a note, a PDF, what is not part of the site ---- */
