@@ -6,14 +6,6 @@ import { planSite } from "./plan.ts";
 import { buildSite } from "./site.ts";
 
 /**
- * How wide a note is taken to be in a build with no dialog. It may run in a
- * window of whatever size, at times with no screen at all, and what is drawn
- * to fit the width of a note, as a diagram is, must not come out by that
- * chance: the width of a window on a computer.
- */
-const WIDTH_UNATTENDED = 1100;
-
-/**
  * Builds the site with the settings saved in the vault, with no dialog: for
  * a build that nobody looks over, as one on a server after every push. What
  * goes in, how far the build is and what came of it are said in a notice.
@@ -92,7 +84,6 @@ async function build(app: App, saved: unknown, version: string, keepSalt: (salt:
       }
     },
     stop,
-    WIDTH_UNATTENDED,
     // Nobody looks at the pages: a note that could not be drawn makes the build fail, before the site takes its place
     true,
   );

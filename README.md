@@ -88,7 +88,6 @@ The file holds the settings of the dialog under the names `ticks`, `exclude`, `p
 - **`ticks`** has the lists `on` and `off`: paths from the root of the vault, where `""` is the whole vault, and `Private/` and `/Private` mean `Private`. A path that is no folder and no file of the vault makes the build fail and is named. A path that is in both lists is left out.
 - **No setting is passed over.** A name in the file that is not one of those above, or a value of the wrong kind, as a list where text is read, makes the build fail and is named.
 - **`password`** locks the site, as in the dialog. **`salt`** is 16 bytes or more as base64: give the same one each time, with the same password, and what has not changed stays the same file. Without it, the build makes a new salt, saves it in the file, and says so. Keep the password out of a file that is shared: a build server has a place for secrets.
-- **A note is taken to be 1100 pixels wide,** the width of a window on a computer, for what is drawn to fit it, as a diagram is: a build with no dialog may run in a window of any size, or with no screen.
 - **A note that cannot be drawn makes the build fail,** before the site takes its place. The archive or the folder of the build before stays as it was.
 - **A build that fails** says why in its notice, and the command ends with that error: what started the command sees it fail.
 
@@ -200,6 +199,8 @@ The site loads a note, and the text to search in, through a frame that is not se
 ## The look, and what is not of this plugin
 
 **The site has a look of its own,** written for it in `app/viewer.css`: light and dark, as the device of the reader is set. A build copies no style sheet of Obsidian, of a theme, of a snippet or of another plugin, and no font: a theme or a snippet changes Obsidian, not the site. Obsidian draws the notes, as HTML, and the class names of its reading view stay on what it drew; the script of the site uses them, and the sheet of the site gives them their look.
+
+**Every note is drawn 1100 pixels wide,** the width of a window on a computer, in every build: with the dialog or without it, on a computer or a phone, whatever the size of the window of Obsidian, and with no screen. What is drawn to fit the width of a note, as a diagram is, so comes out the same wherever the site is built. Before 0.2.12, a build from the dialog drew the notes as wide as Obsidian showed a note then.
 
 **What a site holds that is not of this plugin** is listed, with the whole text of each license, in `app/LICENSES.txt`:
 

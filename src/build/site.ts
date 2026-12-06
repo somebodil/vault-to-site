@@ -77,6 +77,15 @@ const MOST_FILES_IN_ZIP = 65_535 - 200;
 const AT_A_TIME = Platform.isMobile ? 64 : 128;
 
 /**
+ * How wide every note is drawn, in pixels: the width of a window on a
+ * computer. What is drawn to fit the width of a note, as a diagram is, comes
+ * out by this and by nothing else: not by the size of the window of Obsidian,
+ * which differs from device to device and from build to build, and which a
+ * build with no screen does not have.
+ */
+const NOTE_WIDTH = 1100;
+
+/**
  * A build writes to one place and uses the page of Obsidian to draw: there is
  * one at a time. The mark of it is kept on the window and not in this file:
  * Obsidian reads the file again when the plugin is turned off and on, and a
@@ -93,7 +102,6 @@ const marks = window as unknown as Record<string, unknown>;
  *
  * @param settings read once, when the build starts: what is changed in them while it runs changes nothing of it
  * @param reviewed the sign (`signatureOf`) of the choice the build is to hold: the one that was looked over in the dialog, or the one a program worked out. The build is not done when the vault has changed since.
- * @param width how wide the part of Obsidian that shows the notes is taken to be, in pixels. Left out, it is as wide as it is now.
  * @param needsEveryNote true for a build that nobody looks at: when a note could not be drawn, it gives up before the site takes its place
  */
 export async function buildSite(
@@ -103,7 +111,6 @@ export async function buildSite(
   reviewed: string,
   progress: Progress,
   stop: { now: boolean },
-  width?: number,
   needsEveryNote = false,
 ): Promise<BuildResult> {
   if (marks[BUILDING] === true) {
@@ -114,7 +121,7 @@ export async function buildSite(
     // A copy: the settings of the plugin are one object that is changed in place, when a file gets another
     // name or the saved settings are read anew. A build goes by what it started with.
     const own: Settings = { ...settings, ticks: { on: [...settings.ticks.on], off: [...settings.ticks.off] } };
-    return await build(app, own, version, reviewed, progress, stop, width, needsEveryNote);
+    return await build(app, own, version, reviewed, progress, stop, needsEveryNote);
   } finally {
     marks[BUILDING] = false;
   }
@@ -127,7 +134,6 @@ async function build(
   reviewed: string,
   progress: Progress,
   stop: { now: boolean },
-  width: number | undefined,
   needsEveryNote: boolean,
 ): Promise<BuildResult> {
   const start = Date.now();
@@ -194,8 +200,7 @@ async function build(
   const doc = activeDocument;
   // Made here, and put on the page only right before the work that takes it away again on every way out
   const stage = createDiv({ cls: "vault-to-site-stage" });
-  // What is drawn to fit its place, as a diagram is, is drawn as wide as Obsidian shows a note now
-  stage.setCssProps({ "--vault-to-site-stage-width": `${String(width ?? noteWidth(app, doc))}px` });
+  stage.setCssProps({ "--vault-to-site-stage-width": `${String(NOTE_WIDTH)}px` });
   const viewClass = viewClasses(app);
   const context: RenderContext = { app, noteIds, assets, resourceToPath: resourceMap(app), stage, viewClass, made: new Set(assets.values()) };
   const failed: BuildResult["failed"] = [];
@@ -408,13 +413,6 @@ async function build(
     await output.abort().catch(() => undefined);
     throw error;
   }
-}
-
-/** How wide the part of Obsidian is that shows the notes: a note is drawn as wide as this, as it is on the site to begin with */
-function noteWidth(app: App, doc: Document): number {
-  const main = (app.workspace.rootSplit as unknown as { containerEl?: HTMLElement }).containerEl;
-  const width = main?.clientWidth ?? 0;
-  return Math.max(320, width > 0 ? width : doc.body.clientWidth);
 }
 
 /** What Obsidian keeps of the kinds of the properties. Not a part of what it promises to plugins, so each piece is asked for with care. */
