@@ -11,6 +11,7 @@ An [Obsidian](https://obsidian.md) plugin that builds the notes you choose into 
 ## Requirements
 
 - Obsidian 1.12.3 or later, on a computer, a phone, or a tablet. Which versions are tried, and how a new one is: [COMPATIBILITY.md](COMPATIBILITY.md).
+- To build from the command line, and for the tests: owpr 0.5.0, with Obsidian 1.12.7 or later. What a new version of either can break: [What it rests on](#what-it-rests-on-and-what-a-new-version-can-break).
 
 ## Install
 
@@ -251,6 +252,46 @@ The site loads a note, and the text to search in, through a frame that is not se
 - **The search block and the base block of Obsidian are emptied.** A block that starts with `query` lists lines of other notes, and one that starts with `base` lists notes and their properties, whatever they are.
 - **A link to a block leads to its note,** not to the block.
 - **A site is written inside the vault,** because that is where a plugin may write on a phone.
+
+## What it rests on, and what a new version can break
+
+vault-to-site rests on two things: on Obsidian, in which it runs, and on [owpr](https://github.com/somebodil/ow-plugin-runner), which runs it from the command line, for its tests and for a build with nobody there. A new Obsidian can change a site that is built. A new owpr cannot: it can only stop the tests, or a build that runs through it. How the plugin is kept working with each new Obsidian: [COMPATIBILITY.md](COMPATIBILITY.md).
+
+### Obsidian
+
+Every version of vault-to-site needs Obsidian 1.12.3 or later (`minAppVersion` in `manifest.json`).
+
+| What | Where | Promised by Obsidian | Obsidian | Risk with a new Obsidian | When it breaks | Found by |
+| --- | --- | --- | --- | --- | --- | --- |
+| The API for plugins: `Plugin`, `Modal`, `Setting`, `MarkdownRenderer.render`, `metadataCache`, `vault.adapter`, `getResourcePath`, `parseLinktext`, `workspace.onLayoutReady` and others | All of it | Yes, in `obsidian.d.ts` | 1.12.3 or later. The types are those of 1.14.4 | Low | When a part it uses is taken away, the plugin does not load: there is no other way | The type check, and the tests in Obsidian |
+| Where a block of code, or a formula on lines of its own, starts and ends, also in lists and quotes | `source.ts` (`findBlocks`) | No | 1.12.3 or later | Medium | The note is laid out otherwise around the block | The tests: about 80 texts, compared with what Obsidian draws |
+| A formula in a line, a callout at the start of a quote, and a footnote in a line | `source.ts` (`findMath`, `findCallouts`) | No | 1.12.3 or later. Obsidian 1.15 gives a footnote in a line as its words, without `^[` and `]`: the build takes it either way | Medium | A formula or a callout is drawn where Obsidian draws none, or stays as its text | The tests, for plain ones. Harder ones were compared by hand |
+| What Obsidian draws looks so: a block of code is one `<pre>`, a task has an `<input type="checkbox">` first in its item, a heading is right inside the note, and a link is `a.internal-link` with `data-href`, or `a.tag` | `render.ts` (`drawCode`, `markTasks`, `nameHeadings`, `tidyOthers`) | No | 1.12.3 or later | Medium | A part stays as Obsidian drew it, and a link shows its words and leads nowhere | The tests |
+| A diagram of `mermaid` is drawn as an `<svg>` | `render.ts` (`drawCode`) | No | 1.12.3 or later | Medium: when Obsidian takes a new Mermaid | The build waits up to 30 seconds, keeps what was drawn by then, or the code, and names the note | The tests |
+| The Prism that `loadPrism` lends, with its `languages` and `tokenize` | `prism.ts`, `site.ts` | `loadPrism` only, not the shape of Prism | 1.12.3 or later | Low to medium: if Obsidian takes another Prism | Code has no colors | The tests |
+| The names of the icons Obsidian has, which are those of Lucide (`getIcon`) | `site-format.ts`, `render.ts`, `kinds.ts` | No | 1.12.3 or later | Medium: Lucide renames icons at times | A button shows the first letter of its name, the button that copies code says "Copy", and a callout or a property has no icon | The tests |
+| The address `getResourcePath` gives a file, up to its `?` | `render.ts` (`resourceMap`) | No | 1.12.3 or later | Low | A picture that a plugin, or HTML in a note, shows from the vault is left out. `![[picture.png]]` keeps its picture | The tests |
+| Lists kept in the code: the icons of the kinds of callouts, the kinds of properties, which endings of files are pictures, sounds, videos and PDFs, the blocks `query` and `base` it empties, and the class names that themes and snippets look for | `kinds.ts`, `site-format.ts`, `site.ts`, `render.ts` | No | What Obsidian had when they were written | High: a new Obsidian may add to any of them. What that does is small | What is new looks as before: a new kind of callout has the icon of a note, a file of a new ending is a link, a new block of Obsidian's own stays as Obsidian drew it | Nothing: the tests do not know what is new |
+| Where a CSS snippet is: `snippets` in the settings folder of the vault (`configDir`) | `snippets.ts`, `site.ts` | No: it is where Obsidian keeps them | 1.12.3 or later | Low | A build that names a snippet fails, as for a name that is not one. A build that names none is not touched | Nothing |
+
+- **1.12.3 to 1.12.6** are promised, but not tried: owpr, which runs the tests, needs 1.12.7.
+- **The types are those of Obsidian 1.14.4** (`obsidian` in `package.json`), so a part of the API that came after 1.12.3 passes the type check. The tests in 1.12.7 find one that came after 1.12.7. One that came in 1.12.4 to 1.12.7 is found by nothing.
+- **A phone** runs the same Obsidian, but no test runs on one.
+
+### owpr
+
+The tests run with owpr 0.5.0, pinned in `package.json`: a new owpr changes nothing until it is put there on purpose. A build you run through owpr yourself uses the owpr you installed.
+
+| What | Where | owpr | Risk with a new owpr | When it breaks |
+| --- | --- | --- | --- | --- |
+| The function owpr calls: `window.vaultToSite.buildSaved()`, whose promise is kept when the site is built and broken with why when it is not. owpr calls it as soon as it is there | `main.ts` | vault-to-site 0.2.13 or later, with owpr 0.5.0. owpr 0.4 started the command **Build a site with the saved settings** instead, which vault-to-site has from 0.2.10 on | Medium: owpr is at 0.x, and 0.5 changed how it runs a plugin | The build is not called |
+| Its options: `--vault`, `--trust`, `--run` with a folder or `owner/repo`, more than once and in that order, `--settings id=file`, `--args-file`, `--obsidian-version`, `--json`, `--no-vault-plugins` | `test/e2e.ts`, a build through owpr | `--run` and `--trust` from 0.5.0, which needs `--trust`. The others also in 0.4 | Medium | owpr refuses the option and ends with 2 |
+| What `--json` prints: `ok`, `obsidian`, and in `calls` what each function gave back, in the order of `--run` | `test/e2e.ts` | 0.5.0 | Medium | The tests say "owpr gave back nothing to read", or one of them fails |
+| `--settings` puts the file in place of the plugin's `data.json` for the run only, and puts back what was there | A build through owpr | 0.4 and 0.5.0 | Low | Settings are left in the vault, a password among them, or are missing |
+| `owpr resolve-version`, and `.owpr` in the home folder, where it keeps Obsidian | `.github/workflows/obsidian.yml` | 0.4 and 0.5.0 | Low | Without the command the workflow fails. In another place, the cache is missed and a run is slower |
+| `bin/owpr.js` in the package, run by its path | `test/e2e.ts`, `.github/workflows/obsidian.yml` | 0.4 and 0.5.0 | Low | The tests do not start |
+
+owpr itself rests on Obsidian, from 1.12.7 on: a new Obsidian can stop owpr, and with it the tests and a build through it, while the plugin still works. What owpr rests on, and what a new Obsidian can break of it: [its README](https://github.com/somebodil/ow-plugin-runner#what-a-new-obsidian-can-break).
 
 ## What was tried, and what was not
 
