@@ -425,8 +425,11 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
     const file = index.files[id];
     const path = note?.p ?? file?.p;
     if (path === undefined) {
+      // No name is left of the note that was shown: above the note, in the title of the page and in the list of files
       title.textContent = "";
       titleParent.textContent = "";
+      document.title = index.name;
+      tree.show(id);
       showNone([document.createTextNode("This note is not part of the site.")]);
       return;
     }
@@ -709,7 +712,11 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
   };
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      closePrompt();
+      // Only the dialog on top closes: one under it, as the settings, stays open. What it listens with is heard
+      // after this, which the page listens with from its start.
+      if (closePrompt()) {
+        event.stopImmediatePropagation();
+      }
       return;
     }
     const pressed = hotkeyOf(event, isMac);

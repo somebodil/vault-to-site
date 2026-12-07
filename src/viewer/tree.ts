@@ -80,7 +80,7 @@ export function firstNote(folder: Folder, index: SiteIndex): string | null {
 
 export interface TreeView {
   el: HTMLElement;
-  /** Marks the note that is open, and opens the folders above it */
+  /** Marks the note that is open, and opens the folders above it: for one the site does not have, marks none */
   show(id: string): void;
 }
 

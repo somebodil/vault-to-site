@@ -214,15 +214,19 @@ describe("findBlocks", () => {
     );
   });
 
-  it("ends a fence that is not closed where its quote ends", () => {
-    const text = "> ```\n> a\nafter";
-    const [fence] = findBlocks(text, { from: 0, to: text.length });
-    assert.equal(fence?.content, "a");
-    assert.equal(text.slice(fence?.from ?? 0, fence?.to ?? 0), "```\n> a");
+  it("ends a fence that is not closed where its quote ends, and goes on with it over a line out of the quote that goes on with a paragraph", () => {
+    const text = "> ```\n> a\nafter\n\n> ```\n> b\n# h";
+    assert.deepEqual(
+      findBlocks(text, { from: 0, to: text.length }).map((fence) => [fence.content, text.slice(fence.from, fence.to)]),
+      [
+        ["a\nafter", "```\n> a\nafter"],
+        ["b", "```\n> b"],
+      ],
+    );
   });
 
   it("finds a fence on the line of the mark of an item, and ends one that is not closed where its item ends", () => {
-    const text = "- ```js\n  x\n  ```\n- a\n  ```\n  y\nnext";
+    const text = "- ```js\n  x\n  ```\n- a\n  ```\n  y\n\nnext";
     const fences = findBlocks(text, { from: 0, to: text.length });
     assert.deepEqual(
       fences.map((fence) => [fence.lang, fence.content, text.slice(fence.from, fence.to)]),
@@ -234,13 +238,64 @@ describe("findBlocks", () => {
   });
 
   it("keeps the lines of a fence, in a quote and in a list, with its blank lines: Obsidian lays the note out by them", () => {
-    const text = "- a\n  ~~~~py\n  x\n\n    y\n  ~~~~\n- ```\n  z\n> ```\n> w\n>\n> ```\nnext";
-    assert.equal(prepareSource(text, EMPTY).markdown, `- a\n  ~~~~\n  ${tokenOf(0)}\n  .\n\n  .\n  ~~~~\n- \`\`\`\n  ${tokenOf(1)}\n  .\n> \`\`\`\n> ${tokenOf(2)}\n> .\n>\n> \`\`\`\nnext`);
+    const text = "- a\n  ~~~~py\n  x\n\n    y\n  ~~~~\n- ```\n  z\n\n> ```\n> w\n>\n> ```\nnext";
+    assert.equal(prepareSource(text, EMPTY).markdown, `- a\n  ~~~~\n  ${tokenOf(0)}\n  .\n\n  .\n  ~~~~\n- \`\`\`\n  ${tokenOf(1)}\n  .\n\n> \`\`\`\n> ${tokenOf(2)}\n> .\n>\n> \`\`\`\nnext`);
   });
 
   it("makes a formula of its own lines a fence of as many lines, which breaks off a paragraph", () => {
     const text = "para\n$$\na\n\nb\n$$\nmore\n- x\n  $$a\n  b$$\n> $$\n> c";
     assert.equal(prepareSource(text, EMPTY).markdown, `para\n\`\`\`\n${tokenOf(0)}\n.\n\n.\n\`\`\`\nmore\n- x\n  \`\`\`\n  ${tokenOf(1)}\n  \`\`\`\n> \`\`\`\n> ${tokenOf(2)}\n> .`);
+  });
+
+  it("keeps a block in its item, also a formula that goes on with the text of its item, and ends on a line out of it", () => {
+    const text = "- a\n$$\nx\n$$\nafter\n- b\n  - c\n  $$\n  y\n  $$";
+    assert.equal(prepareSource(text, EMPTY).markdown, `- a\n  \`\`\`\n  ${tokenOf(0)}\n.\n  \`\`\`\nafter\n- b\n  - c\n    \`\`\`\n    ${tokenOf(1)}\n  .\n    \`\`\``);
+  });
+
+  it("finds where a fence starts and ends, and what is in it, as Obsidian draws it", () => {
+    // The code of each fence of a text, as Obsidian 1.15.1 and 1.12.7 drew it
+    const cases: [string, string[]][] = [
+      // It ends with a fence indented 0-3 spaces past what is in its item, a tab as 4
+      ["```\na\n    ```\nb\n```", ["a\n    ```\nb"]],
+      ["```\na\n   ```\nb", ["a"]],
+      ["```\na\n\t```\nb\n```", ["a\n\t```\nb"]],
+      ["> ```\n> a\n>     ```\n> b\n> ```", ["a\n    ```\nb"]],
+      ["1. a\n   ```\n   code\n       ```\n   ```", ["code\n    ```"]],
+      ["- a\n  ```\n  code\n\t```\n- b", ["code"]],
+      // It is indented 0-3 spaces as well, and its lines lose as many: one indented more is code, or goes on with the text before it
+      ["para\n    ```\ncode\n```", [""]],
+      ["- a\n\n      ```\n      code\n      ```", []],
+      ["- a\n     ```\n     code\n     ```", ["code"]],
+      ["  ```\n code\n   x\n  ```", ["code\n x"]],
+      ["  ```\n\tcode\n  ```", ["\tcode"]],
+      ["- a\n\t- b\n\t\t```\n\t\tcode\n\t\t```\n\t- c", ["code"]],
+      // A line out of its item goes on with it, unless it breaks off a paragraph or comes after a blank line
+      ["- a\n  ```\n  y\n next\nmore", ["y\nnext\nmore"]],
+      ["- a\n  ```\n  y\n> q", ["y\n> q"]],
+      ["- a\n  ```\n  code\n```", ["code", ""]],
+      ["- a\n  ```\n  y\n# h", ["y"]],
+      ["- a\n  ```\n  y\n2) b", ["y"]],
+      ["- a\n  ```\n  code\n\nb", ["code"]],
+      ["- a\n  ```\n  code\n\n- b", ["code\n"]],
+      ["- a\n  - c\n    ```\n    y\n\n- b", ["y"]],
+      ["> - a\n>   ```\n>   y\nnext", ["y\nnext"]],
+      ["> ```\n> a\n>\nb", ["a\n\nb"]],
+    ];
+    for (const [text, expected] of cases) {
+      assert.deepEqual(
+        findBlocks(text, { from: 0, to: text.length }).map((block) => block.content),
+        expected,
+        text,
+      );
+    }
+  });
+
+  it("tells a fence without a line from one with an empty line: Obsidian draws the first empty", () => {
+    const text = "```\n```\n\n```\n\n```\n";
+    assert.deepEqual(prepareSource(text, EMPTY).pieces, [
+      { kind: "code", lang: "", code: "", isEmpty: true },
+      { kind: "code", lang: "", code: "" },
+    ]);
   });
 
   it("takes what starts first: a fence in a formula is TeX, and `$$` in a fence is code", () => {
@@ -360,6 +415,10 @@ describe("findMath", () => {
       ["- $$\n  a\n- b $$", ["B:a"]],
       ["- x\n  $$\n  a\n\n  b\n  $$\n- y", ["B:a\n\nb"]],
       ["  $$\n  a\n  $$", ["B:a"]],
+      ["  $$\n\nx", ["B:x"]],
+      ["- a\n$$\nx\n$$\nafter", ["B:x"]],
+      ["- a\n  $$\n  y\nnext\n  $$", ["B:y\nnext"]],
+      ["- a\n  $$\nx\n# h", ["B:x"]],
     ]);
   });
 

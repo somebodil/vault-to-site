@@ -61,8 +61,8 @@ export type Piece =
   | { kind: "math"; tex: string; display: boolean; isBlock: boolean }
   /** The start of a callout: it stands at the start of the first paragraph of a quote, before its title */
   | { kind: "callout"; type: string; fold: "" | "+" | "-"; metadata: string }
-  /** A block of code, between fences: `lang` is the first word after the fence */
-  | { kind: "code"; lang: string; code: string };
+  /** A block of code, between fences: `lang` is the first word after the fence. `isEmpty` for one without a line, where `code` "" is one empty line. */
+  | { kind: "code"; lang: string; code: string; isEmpty?: true };
 
 /** A note made ready to draw */
 export interface Prepared {
@@ -111,7 +111,8 @@ export function prepareSource(text: string, meta: NoteMeta, range?: Span): Prepa
   });
   const blocks = findBlocks(text, body).filter((block) => !indented.some((code) => block.from >= code.from && block.from < code.to));
   for (const block of blocks) {
-    const piece: Piece = block.kind === "code" ? { kind: "code", lang: block.lang, code: block.content } : { kind: "math", tex: block.content, display: true, isBlock: true };
+    const piece: Piece =
+      block.kind === "math" ? { kind: "math", tex: block.content, display: true, isBlock: true } : block.isEmpty ? { kind: "code", lang: block.lang, code: "", isEmpty: true } : { kind: "code", lang: block.lang, code: block.content };
     edits.push({ from: block.from, to: block.to, piece, insert: (n) => block.stub(tokenOf(n)) });
   }
   // A block of code that is indented is code without a language, and stays one, with the token in place of
@@ -367,25 +368,63 @@ function linesOf(text: string, span: Span): Line[] {
   return lines;
 }
 
-/** A line with its quote marks taken off, as many as `depth`, and then as much indent as `indent` */
-function stripLine(line: string, depth: number, indent: number): string {
+/** A line without its quote marks, as many as `depth`: how many of them it had, and what is after them */
+function unquote(line: string, depth: number): { found: number; rest: string } {
   let rest = line;
-  for (let left = depth; left > 0; left--) {
-    const found = /^[ \t]*>[ \t]?/.exec(rest);
-    if (found === null) {
+  let found = 0;
+  while (found < depth) {
+    const mark = /^[ \t]*>[ \t]?/.exec(rest);
+    if (mark === null) {
       break;
     }
-    rest = rest.slice(found[0].length);
+    rest = rest.slice(mark[0].length);
+    found++;
   }
-  let width = 0;
-  while (width < indent && (rest.startsWith(" ") || rest.startsWith("\t"))) {
-    rest = rest.slice(1);
-    width++;
+  return { found, rest };
+}
+
+/** The column an indent reaches from `from`: a tab reaches the next multiple of 4 */
+function widthOf(indent: string, from = 0): number {
+  let width = from;
+  for (const sign of indent) {
+    width = sign === "\t" ? width + 4 - (width % 4) : width + 1;
   }
-  return rest;
+  return width;
+}
+
+/** A line without its indent as far as `width` columns, a tab that goes past them taken whole, and then without as many spaces as `spaces` */
+function unindent(line: string, width: number, spaces: number): string {
+  let column = 0;
+  let cut = 0;
+  while (column < width && (line.charAt(cut) === " " || line.charAt(cut) === "\t")) {
+    column = widthOf(line.charAt(cut), column);
+    cut++;
+  }
+  for (let left = spaces; left > 0 && line.charAt(cut) === " "; left--) {
+    cut++;
+  }
+  return line.slice(cut);
 }
 
 const isBlank = (line: string): boolean => /^[ \t>]*$/.test(line);
+
+/** True when a line, without its indent, starts an item of a list */
+const startsItem = (words: string): boolean => /^(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$)/.test(words);
+
+/**
+ * True when a line, without its indent, breaks off what is before it where
+ * it is indented less than its item: a heading, a rule, an item of a list or
+ * a fence. Any other line goes on with the text of a paragraph, and with a
+ * block of code or a formula as well: Obsidian reads it so.
+ */
+const breaksOff = (words: string): boolean => startsItem(words) || /^(?:#{1,6}(?:[ \t]|$)|`{3,}[^`]*$|~{3,}|(?:\*[ \t]*){3,}$|(?:-[ \t]*){3,}$|(?:_[ \t]*){3,}$)/.test(words);
+
+/** An item of a list: the column of its mark, and the column that what is in it starts at, in as many quotes as `depth` */
+interface Item {
+  mark: number;
+  column: number;
+  depth: number;
+}
 
 /** What stands as a block of its own lines, and is drawn in the place of a fence: a block of code, or a formula */
 interface Block extends Span {
@@ -394,6 +433,8 @@ interface Block extends Span {
   lang: string;
   /** The code, or the TeX of the formula, without the quote marks and the indent of its lines */
   content: string;
+  /** True for a fence without a line: its content "" is not one empty line */
+  isEmpty: boolean;
   /**
    * What the block becomes in the source to draw: a fence, without a
    * language, with the token as its first line and a dot in place of every
@@ -411,49 +452,115 @@ interface Block extends Span {
  * The blocks of code between fences, and the formulas that stand as blocks,
  * in quotes and in lists too, also one that starts on the line of the mark of
  * an item (`- ```js`, `- $$`). Whichever starts first holds what is in it: a
- * fence in a formula is TeX, `$$` in a fence is code.
+ * fence in a formula is TeX, `$$` in a fence is code. Where each starts and
+ * ends is where Obsidian has it, which is mostly as CommonMark has it:
  *
- * - A fence ends with a fence of the same sign that is at least as long.
+ * - A fence is indented 0-3 spaces more than what is in its item, if it is in
+ *   one: one indented more is code, or goes on with the text before it. Its
+ *   lines lose as many spaces as it is indented, and it ends with a fence of
+ *   the same sign that is at least as long, indented 0-3 spaces as well.
  * - A formula starts with a line that starts with `$$` and has no other
  *   `$$`, with a line after it: `$$a$$` stands in a line. It ends with the
  *   line that ends with `$$` and has no other `$$` before it, as `b$$`, and
- *   goes over blank lines.
+ *   goes over blank lines. A line of `$$` that is indented less than the
+ *   text of an item before it is in the item.
  *
- * Either ends where its quote, the item of its list or the text ends, if
- * nothing ends it before.
+ * Either ends where its quote or the item of its list ends, if nothing ends
+ * it before, or where the text ends. Unlike CommonMark, Obsidian goes on with
+ * the block over a line out of the quote or indented less than the item, as
+ * over a line that goes on with a paragraph: it ends only with a line that
+ * breaks off a paragraph there (`breaksOff`), and in an item, with a line
+ * after a blank line.
  */
 export function findBlocks(text: string, span: Span): Block[] {
   const lines = linesOf(text, span);
   const blocks: Block[] = [];
+  // The items of lists that the line before is in, the innermost last
+  let items: Item[] = [];
+  // Whether the line before is text, which a line indented less than its item goes on with
+  let isText = false;
   for (let at = 0; at < lines.length; at++) {
     const line = lines[at];
     const start = lineStart(line.text);
+    // A quote that ends takes its lists with it
+    items = items.filter((item) => item.depth <= start.depth);
+    if (isBlank(line.text)) {
+      isText = false;
+      continue;
+    }
+    const width = widthOf(start.indent);
     const rest = line.text.slice(start.quotes.length + start.indent.length);
-    const marks = /^(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)*/.exec(rest)?.[0] ?? "";
+    // The items that the line is not in: those it is indented less than, unless it goes on with their text
+    if (!isText || breaksOff(rest)) {
+      while (items.length > 0 && items[items.length - 1].depth === start.depth && items[items.length - 1].column > width) {
+        items.pop();
+      }
+    }
+    // And those it starts, with what is in them on the same line
+    let column = width;
+    let marks = "";
+    for (const found of rest.matchAll(/([-+*]|\d{1,9}[.)])([ \t]+)/gy)) {
+      const after = column + (found[1] ?? "").length;
+      const reached = widthOf(found[2] ?? "", after);
+      items.push({ mark: column, column: reached - after > 4 ? after + 1 : reached, depth: start.depth });
+      column = reached;
+      marks += found[0];
+    }
+    isText = true;
     const head = rest.slice(marks.length);
     const opener = /^(`{3,}|~{3,})(.*)$/.exec(head);
     const isFence = opener !== null && !(opener[1]?.startsWith("`") === true && (opener[2] ?? "").includes("`"));
     if (!isFence && !(head.startsWith("$$") && !head.includes("$$", 2))) {
       continue;
     }
+    const item = items[items.length - 1]?.depth === start.depth ? items[items.length - 1] : undefined;
+    const container = item?.column ?? 0;
+    // How many spaces the first line is indented, past what is in its item: a formula that goes on with the text of its item is in it
+    const offset = Math.max(0, column - container);
+    if (offset > 3) {
+      continue;
+    }
     const mark = isFence ? (opener[1] ?? "```") : "```";
-    const closing = isFence ? new RegExp(`^[ \\t]*${mark.charAt(0) === "`" ? "`" : "~"}{${String(mark.length)},}[ \\t]*$`) : null;
-    // How far the lines of the block are indented: as far as its first line
-    const column = start.indent.length + marks.length;
+    const closing = isFence ? new RegExp(`^${mark.charAt(0) === "`" ? "`" : "~"}{${String(mark.length)},}[ \\t]*$`) : null;
+    // The block in the lines of its quote and its item, without their indent
+    const wordsOf = (other: string): string => unindent(unquote(other, start.depth).rest, container, offset);
     const inner: string[] = [];
     let end = at;
     let isClosed = false;
-    for (let next = at + 1; next < lines.length; next++) {
-      const other = lines[next];
-      const otherStart = lineStart(other.text);
-      // The quote ends, or the item of the list does: a line that is not blank and is indented less
-      if (otherStart.depth < start.depth || (column > 0 && !isBlank(other.text) && otherStart.indent.length < column)) {
+    let isLazyClose = false;
+    // Blank lines, which are in the block if what comes after them is
+    const blank: string[] = [];
+    let next = at + 1;
+    for (; next < lines.length; next++) {
+      const { found, rest: after } = unquote(lines[next].text, start.depth);
+      const indent = /^[ \t]*/.exec(after)?.[0] ?? "";
+      const words = wordsOf(lines[next].text);
+      if (indent.length === after.length) {
+        // A blank line out of the quote ends it
+        if (found < start.depth) {
+          break;
+        }
+        blank.push(words);
+        continue;
+      }
+      const otherWidth = widthOf(indent);
+      const isOut = otherWidth < container;
+      const isLazy = isOut || found < start.depth;
+      if (isLazy && (breaksOff(after.slice(indent.length)) || (isOut && blank.length > 0))) {
+        // What is blank before stays in the quote, or with the item if the next one of its list comes after it
+        if (item === undefined || (found === start.depth && startsItem(after.slice(indent.length)) && otherWidth >= item.mark)) {
+          inner.push(...blank);
+          end = next - 1;
+        }
+        blank.length = 0;
         break;
       }
-      const words = stripLine(other.text, start.depth, column);
+      inner.push(...blank);
+      blank.length = 0;
       end = next;
-      if (closing === null ? mathCloses(words) : closing.test(words)) {
+      if (closing === null ? mathCloses(words) : !isLazy && otherWidth - container <= 3 && closing.test(after.slice(indent.length))) {
         isClosed = true;
+        isLazyClose = isLazy;
         if (closing === null) {
           inner.push(words.slice(0, words.indexOf("$$")));
         }
@@ -461,29 +568,40 @@ export function findBlocks(text: string, span: Span): Block[] {
       }
       inner.push(words);
     }
+    // Blank lines where the text ends. What is after its last line break is a line of the block only after a blank line, as Obsidian has it.
+    if (next === lines.length && blank.length > 0) {
+      const isAfterBreak = lines[lines.length - 1].from === span.to && span.to > span.from;
+      inner.push(...(blank.length === 1 && isAfterBreak ? [] : blank));
+      end = lines.length - 1;
+    }
     // A formula needs a line after its first: in a quote or a list, one that is not blank
-    const isOnTop = start.depth === 0 && column === 0;
+    const isOnTop = start.depth === 0 && container === 0;
     if (!isFence && !(isOnTop ? end > at : isClosed || inner.some((words) => words.trim() !== ""))) {
       continue;
     }
     const last = lines[end];
     const from = line.from + start.quotes.length + start.indent.length + marks.length;
     const to = last.from + last.text.length;
+    // A fence that stands where its first line does stays in the item; one that ends a formula on a line out of it is set in it
+    const inItem = (fence: string): string => start.quotes + " ".repeat(container) + fence;
     const stubLines = lines.slice(at + 1, end + 1).map((other, k) => {
       const isClosing = at + 1 + k === end && isClosed;
       if (isBlank(other.text) || (isClosing && isFence)) {
         return other.text;
       }
-      const words = stripLine(other.text, start.depth, column);
-      return other.text.slice(0, other.text.length - words.length) + (isClosing ? mark : ".");
+      if (isClosing && isLazyClose) {
+        return inItem(mark);
+      }
+      return other.text.slice(0, other.text.length - wordsOf(other.text).length) + (isClosing ? mark : ".");
     });
-    const codePrefix = start.quotes + " ".repeat(column);
-    const stub = (token: string): string => [mark, codePrefix + token, ...stubLines].join("\n");
+    const opening = " ".repeat(Math.max(0, container - column)) + mark;
+    const stub = (token: string): string => [opening, start.quotes + " ".repeat(container + offset) + token, ...stubLines].join("\n");
     if (isFence) {
-      blocks.push({ kind: "code", from, to, lang: (opener[2] ?? "").trim().split(/\s+/)[0] ?? "", content: inner.join("\n"), stub });
+      blocks.push({ kind: "code", from, to, lang: (opener[2] ?? "").trim().split(/\s+/)[0] ?? "", content: inner.join("\n"), isEmpty: inner.length === 0, stub });
     } else {
-      blocks.push({ kind: "math", from, to, lang: "", content: [head.slice(2), ...inner].join("\n").trim(), stub });
+      blocks.push({ kind: "math", from, to, lang: "", content: [head.slice(2), ...inner].join("\n").trim(), isEmpty: false, stub });
     }
+    isText = false;
     at = end;
   }
   return blocks;
@@ -624,7 +742,7 @@ function endsParagraph(text: string, from: number, depth: number, to: number): b
   if (lineStart(line).depth > depth) {
     return true;
   }
-  const rest = stripLine(line, depth, 0);
+  const rest = unquote(line, depth).rest;
   return isBlank(rest) || /^[ \t]{0,3}(?:[-+*][ \t]|\d{1,9}[.)][ \t]|#{1,6}(?:[ \t]|$)|>|`{3,}|~{3,})/.test(rest);
 }
 

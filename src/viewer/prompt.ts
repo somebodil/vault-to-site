@@ -40,9 +40,13 @@ export interface Prompt {
 /** The dialog that is open: one at a time */
 let opened: Prompt | null = null;
 
-/** Closes the dialog that is open, as Escape does */
-export function closePrompt(): void {
-  opened?.close();
+/** Closes the dialog that is open, as Escape does. True when one was open. */
+export function closePrompt(): boolean {
+  if (opened === null) {
+    return false;
+  }
+  opened.close();
+  return true;
 }
 
 export function openPrompt(options: PromptOptions): Prompt {

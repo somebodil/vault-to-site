@@ -381,8 +381,12 @@ async function drawCode(drawing: Drawing, piece: Extract<Piece, { kind: "code" }
   }
   const box = drawing.context.stage.createDiv();
   try {
-    const fence = "`".repeat(Math.max(3, ...Array.from(piece.code.matchAll(/`+/g), (run) => run[0].length + 1)));
-    await inTime(MarkdownRenderer.render(drawing.context.app, `${fence}${lang}\n${piece.code}\n${fence}`, box, sourcePath, drawing.component));
+    // Of backticks, or of tildes for a language with a backtick in it, which may not follow backticks. Longer than any
+    // run of the same mark in the code, so that the code cannot end it.
+    const mark = lang.includes("`") ? "~" : "`";
+    const fence = mark.repeat(Math.max(3, ...Array.from(piece.code.matchAll(mark === "~" ? /~+/g : /`+/g), (run) => run[0].length + 1)));
+    const lines = piece.isEmpty === true ? "" : `${piece.code}\n`;
+    await inTime(MarkdownRenderer.render(drawing.context.app, `${fence}${lang}\n${lines}${fence}`, box, sourcePath, drawing.component));
     if (box.childElementCount === 1 && box.firstElementChild?.localName === "pre") {
       return codeBlock(piece, drawing.context.prism);
     }
@@ -417,7 +421,9 @@ function codeBlock(piece: Extract<Piece, { kind: "code" }>, prism: Prism): HTMLE
     }
   }
   appendParts(code, parts);
-  code.appendText("\n");
+  if (piece.isEmpty !== true) {
+    code.appendText("\n");
+  }
   const copy = pre.createEl("button", { cls: "copy-code-button", attr: { "aria-label": "Copy" } });
   const icon = getIcon("copy");
   if (icon === null) {

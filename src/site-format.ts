@@ -17,10 +17,16 @@ export function titleOf(path: string): string {
 
 /**
  * What a file is shown as, by its ending, as Obsidian shows it: a picture, a
- * sound, a video or a PDF. Null for any other file, which is linked to.
+ * sound, a video or a PDF. Null for any other file, which is linked to, and
+ * for a file whose name has no ending, as one named `pdf`.
  */
 export function mediaKind(path: string): "image" | "audio" | "video" | "pdf" | null {
-  const ending = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  const dot = name.lastIndexOf(".");
+  if (dot === -1) {
+    return null;
+  }
+  const ending = name.slice(dot + 1).toLowerCase();
   if (["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"].includes(ending)) {
     return "image";
   }
@@ -80,15 +86,15 @@ export interface SiteIndex {
   searchParts: number;
   /** True when the site has CSS snippets: a site that is not locked links them from its page, a locked one has them in `LOCKED_SNIPPETS` */
   snippets: boolean;
-  /** The classes the reading view of Obsidian had by its settings, as the ones that let headings and lists fold */
+  /** The classes of the view of a note, as the ones that let headings and lists fold: the same for every site (`VIEW_CLASSES` in build/site.ts) */
   viewClass: string;
   /** Icons as SVG, by name: those of Lucide that Obsidian has (ISC License, app/LICENSES.txt) */
   icons: Record<string, string>;
 }
 
-/** One note, as Obsidian drew it */
+/** One note, as the build drew it */
 export interface NotePage {
-  /** The note as XML (XHTML): it is read back exactly as Obsidian made it, which HTML is not */
+  /** The note as XML (XHTML): it is read back exactly as it was drawn, which HTML is not */
   html: string;
   /** The properties, in the order of the note */
   props: PropertyEntry[];

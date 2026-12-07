@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { dataDocument, type NotePage } from "./site-format.ts";
+import { dataDocument, mediaKind, type NotePage } from "./site-format.ts";
 
 /** What app/frame.js hands over: the text of the element that holds the JSON */
 function held(document: string): string {
@@ -25,5 +25,21 @@ describe("dataDocument", () => {
 
   it("loads the script that hands the data over, from two folders down", () => {
     assert.match(dataDocument([]), /<script src="\.\.\/\.\.\/app\/frame\.js"><\/script>/);
+  });
+});
+
+describe("mediaKind", () => {
+  it("goes by the ending of the name of a file, in any case", () => {
+    assert.equal(mediaKind("a/b.PNG"), "image");
+    assert.equal(mediaKind("song.mp3"), "audio");
+    assert.equal(mediaKind("clip.mov"), "video");
+    assert.equal(mediaKind("x/doc.pdf"), "pdf");
+    assert.equal(mediaKind("data.csv"), null);
+  });
+
+  it("takes no folder for an ending, and no name for one when it has no dot", () => {
+    assert.equal(mediaKind("pdf"), null);
+    assert.equal(mediaKind("Media/png"), null);
+    assert.equal(mediaKind("v1.pdf/notes"), null);
   });
 });
