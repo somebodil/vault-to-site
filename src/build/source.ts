@@ -129,7 +129,8 @@ export function prepareSource(text: string, meta: NoteMeta, range?: Span): Prepa
     const stub = (token: string): string => lines.map((line, at) => (at > 0 && isBlank(line) ? line : (/^\s*/.exec(line)?.[0] ?? "") + (at === 0 ? token : "."))).join("\n");
     edits.push({ from, to: block.to, piece: { kind: "code", lang: "", code }, insert: (n) => stub(tokenOf(n)) });
   }
-  const isInBlock = (span: Span): boolean => blocks.some((block) => span.from < block.to && span.to > block.from);
+  // The blocks are in the order of the note and do not overlap: of those that start before a span ends, only the last can reach into it
+  const isInBlock = (span: Span): boolean => (blocks[firstFrom(blocks, span.to) - 1]?.to ?? -1) > span.from;
   const ownLines: Span[] = [...blocks, ...codeSections];
 
   for (const note of meta.footnotes) {
@@ -213,7 +214,8 @@ export function prepareSource(text: string, meta: NoteMeta, range?: Span): Prepa
       definitions.set(edit.note.key, edit);
     }
   }
-  const inserts = new Map<Edit, string>();
+  /** What each edit puts in, by its place in `edits` */
+  const inserts: string[] = [];
   for (const edit of edits) {
     if (edit.note?.isInline === true) {
       // An inline footnote is a reference and its text at once
@@ -228,19 +230,20 @@ export function prepareSource(text: string, meta: NoteMeta, range?: Span): Prepa
     }
     if (edit.piece !== null) {
       pieces.push(edit.piece);
-      inserts.set(edit, edit.insert(pieces.length - 1));
-    } else {
-      inserts.set(edit, edit.insert(-1));
     }
+    inserts.push(edit.insert(edit.piece === null ? -1 : pieces.length - 1));
   }
+  /** The text of a span, with the edits that lie inside it made */
   const apply = (span: Span): string => {
     let out = "";
     let at = span.from;
-    for (const edit of edits) {
-      if (edit.from < at || edit.from < span.from || edit.to > span.to) {
+    // Only the edits that start in the span: they are in the order of where they start
+    for (let i = firstFrom(edits, span.from); i < edits.length && edits[i].from <= span.to; i++) {
+      const edit = edits[i];
+      if (edit.from < at || edit.to > span.to) {
         continue;
       }
-      out += text.slice(at, edit.from) + (inserts.get(edit) ?? "");
+      out += text.slice(at, edit.from) + inserts[i];
       at = Math.max(at, edit.to);
     }
     return out + text.slice(at, span.to);
@@ -259,6 +262,21 @@ function bodyStart(text: string, frontmatter: Span | null): number {
     return 0;
   }
   return text.charAt(frontmatter.to) === "\n" ? frontmatter.to + 1 : frontmatter.to;
+}
+
+/** Of spans in the order of where they start, the place of the first that starts at `from` or after it */
+function firstFrom(spans: readonly Span[], from: number): number {
+  let low = 0;
+  let high = spans.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (spans[middle].from < from) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
 }
 
 /** A text with every sign that Markdown could read as something other than a letter written as itself */
@@ -501,6 +519,8 @@ interface Math extends Span {
 export function findMath(text: string, span: Span, skip: readonly Span[], sections: readonly (Span & { type: string })[] = []): Math[] {
   const found: Math[] = [];
   const sorted = [...skip].sort((a, b) => a.from - b.from);
+  /** The sections a formula stays in the line or the cell of */
+  const oneLine = sections.filter((section) => section.type === "table" || section.type === "heading");
   let next = 0;
   let at = span.from;
   while (at < span.to) {
@@ -523,16 +543,15 @@ export function findMath(text: string, span: Span, skip: readonly Span[], sectio
     } else if (sign === "$") {
       const display = text.charAt(at + 1) === "$";
       const open = display ? 2 : 1;
-      const section = sections.find((other) => (other.type === "table" || other.type === "heading") && at >= other.from && at < other.to);
+      const section = oneLine.find((other) => at >= other.from && at < other.to);
       const end = mathEnd(text, at + open, Math.min(span.to, section?.to ?? span.to), display, section?.type ?? "");
-      const stop = end === -1 ? -1 : end + open;
-      const crossed = stop === -1 ? undefined : sorted.slice(next).find((other) => other.from < stop);
-      if (end === -1 || crossed !== undefined) {
+      // A formula does not reach into what is skipped: of what lies ahead, `skipped` starts first
+      if (end === -1 || (skipped !== undefined && skipped.from < end + open)) {
         at++;
         continue;
       }
-      found.push({ from: at, to: stop, tex: text.slice(at + open, end), display });
-      at = stop;
+      found.push({ from: at, to: end + open, tex: text.slice(at + open, end), display });
+      at = end + open;
     } else {
       at++;
     }
@@ -625,7 +644,8 @@ export function findCallouts(text: string, span: Span, code: readonly Span[]): C
   const found: Callout[] = [];
   for (let at = 0; at < lines.length; at++) {
     const line = lines[at];
-    if (code.some((block) => line.from < block.to && line.from + line.text.length > block.from)) {
+    // Asked first, as it is quick: most lines are no callout
+    if (!line.text.includes("[!") || code.some((block) => line.from < block.to && line.from + line.text.length > block.from)) {
       continue;
     }
     const start = lineStart(line.text);

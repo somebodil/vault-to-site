@@ -28,9 +28,10 @@ export function assignIds(paths: readonly string[], hash: (path: string) => stri
   const ids = new Map<string, string>();
   const taken = new Set<string>();
   for (const path of [...paths].sort()) {
-    let id = hash(path);
+    const name = hash(path);
+    let id = name;
     for (let n = 2; taken.has(id); n++) {
-      id = hash(path) + "-" + String(n);
+      id = name + "-" + String(n);
     }
     taken.add(id);
     ids.set(path, id);

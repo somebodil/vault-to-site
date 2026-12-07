@@ -51,6 +51,35 @@ export function onPress(target: HTMLElement, act: () => void): void {
   });
 }
 
+/**
+ * Opens a dialog of the site, as the settings and the graph of the site are:
+ * a button closes it, and so do Escape and a click beside it. Gives back what
+ * closes it.
+ *
+ * @param cls a class of the dialog, for what is its own
+ * @param onClose told when the dialog closes
+ */
+export function openModal(icons: Record<string, string>, cls: string, content: Node[], onClose: () => void): () => void {
+  const close = (): void => {
+    onClose();
+    window.removeEventListener("keydown", onKey);
+    modal.remove();
+  };
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key === "Escape") {
+      close();
+    }
+  };
+  const bg = el("div", { cls: "modal-bg" });
+  const closeButton = iconButton(icons, "x", "Close", close);
+  closeButton.classList.add("v2s-modal-close");
+  const modal = el("div", { cls: "modal-container mod-dim v2s-modal" }, [bg, el("div", { cls: `modal ${cls}` }, [closeButton, ...content])]);
+  bg.addEventListener("click", close);
+  window.addEventListener("keydown", onKey);
+  document.body.appendChild(modal);
+  return close;
+}
+
 /** Opens or closes a row of a tree, and turns its sign with it */
 export function setCollapsed(item: HTMLElement, isCollapsed: boolean): void {
   item.classList.toggle("is-collapsed", isCollapsed);
@@ -66,24 +95,19 @@ export function setIcon(target: HTMLElement, icons: Record<string, string>, icon
   target.replaceChildren(...iconNodes(svg));
 }
 
-/**
- * Reads HTML into nodes of this page, as Obsidian drew it for the build: a
- * note, or an icon. The browser reads it in a document of its own, where
- * nothing of it runs and nothing is fetched, and the nodes are moved here.
- */
-function htmlNodes(html: string): Node[] {
-  const parsed = new DOMParser().parseFromString(html, "text/html");
-  return Array.from(document.adoptNode(parsed.body).childNodes);
-}
-
 /** Each icon read once: the tree of a large site has a triangle on every folder, and every list item that folds has one */
 const readIcons = new Map<string, Node[]>();
 
-/** An icon of Obsidian, as SVG that the build took from Obsidian, as new nodes for one place on the page. Empty for no icon. */
+/**
+ * An icon of Obsidian, as SVG that the build took from Obsidian, as new nodes
+ * for one place on the page. Empty for no icon. The browser reads it in a
+ * document of its own, where nothing of it runs and nothing is fetched, and
+ * the nodes are moved here.
+ */
 export function iconNodes(svg: string): Node[] {
   let nodes = readIcons.get(svg);
   if (nodes === undefined) {
-    nodes = svg === "" ? [] : htmlNodes(svg);
+    nodes = svg === "" ? [] : Array.from(document.adoptNode(new DOMParser().parseFromString(svg, "text/html").body).childNodes);
     readIcons.set(svg, nodes);
   }
   return nodes.map((node) => node.cloneNode(true));

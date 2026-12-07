@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -135,21 +135,26 @@ describe("ZipWriter", () => {
       [".nojekyll", new Uint8Array(0)],
     ]);
     const dir = mkdtempSync(join(tmpdir(), "v2s-zip-"));
-    const file = join(dir, "site.zip");
-    writeFileSync(file, zip);
-    let unzip: string;
     try {
-      unzip = execFileSync("unzip", ["-t", file], { encoding: "utf8" });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        return; // No unzip on this machine: the reading above has to do
+      const file = join(dir, "site.zip");
+      writeFileSync(file, zip);
+      let unzip: string;
+      try {
+        unzip = execFileSync("unzip", ["-t", file], { encoding: "utf8" });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+          return; // No unzip on this machine: the reading above has to do
+        }
+        throw error;
       }
-      throw error;
+      assert.match(unzip, /No errors detected/);
+      execFileSync("unzip", ["-q", file, "-d", join(dir, "out")]);
+      assert.equal(readFileSync(join(dir, "out", "data/n/abc.js"), "utf8"), text);
+      assert.equal(readFileSync(join(dir, "out", "assets/한글 이름.txt"), "utf8"), "한글");
+    } finally {
+      // The folder goes with the test, also when there is no unzip or an assertion fails
+      rmSync(dir, { recursive: true, force: true });
     }
-    assert.match(unzip, /No errors detected/);
-    execFileSync("unzip", ["-q", file, "-d", join(dir, "out")]);
-    assert.equal(readFileSync(join(dir, "out", "data/n/abc.js"), "utf8"), text);
-    assert.equal(readFileSync(join(dir, "out", "assets/한글 이름.txt"), "utf8"), "한글");
   });
 });
 

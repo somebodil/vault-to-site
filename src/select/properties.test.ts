@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DEFAULT_PROPERTY_RULES, invalidPropertyLines, matchingRule, parsePropertyRules, propertyProblems } from "./properties.ts";
+import { DEFAULT_PROPERTY_RULES, invalidPropertyLines, parsePropertyRules, propertyMatcher, propertyProblems, type PropertyRule } from "./properties.ts";
+
+/** The rule a matcher made for these rules finds for one note */
+const matchingRule = (properties: Record<string, unknown> | undefined, rules: readonly PropertyRule[]): PropertyRule | null => propertyMatcher(rules)(properties);
 
 describe("parsePropertyRules", () => {
   it("reads one rule a line and skips what is not a rule", () => {
@@ -30,7 +33,7 @@ describe("invalidPropertyLines", () => {
   });
 });
 
-describe("matchingRule", () => {
+describe("propertyMatcher", () => {
   it("takes a key with no value as every note that has the property", () => {
     const rules = parsePropertyRules("draft:");
     assert.deepEqual(matchingRule({ draft: null }, rules), { key: "draft", value: "" });
@@ -67,6 +70,24 @@ describe("matchingRule", () => {
     assert.equal(matchingRule({}, rules), null);
     assert.equal(matchingRule({ type: "knowledge", publish: true }, rules), null);
     assert.equal(matchingRule({ type: "privately" }, rules), null);
+  });
+
+  it("asks each key that is the same as it is compared, not only the first", () => {
+    assert.deepEqual(matchingRule({ Type: "knowledge", type: "private" }, rules), { key: "type", value: "private" });
+    assert.equal(matchingRule({ Type: "knowledge", type: "public" }, rules), null);
+  });
+
+  it("gives the first rule the note meets, in the order of the rules", () => {
+    assert.deepEqual(matchingRule({ publish: false, type: "private" }, rules), { key: "type", value: "private" });
+  });
+
+  it("answers for one note after another as for each by itself", () => {
+    const isKeptOut = propertyMatcher(rules);
+    const notes: Record<string, unknown>[] = [{ type: "private" }, { Type: "knowledge" }, { TYPE: " Private " }, { ["종류".normalize("NFD")]: "x", publish: "False" }, { type: "public" }];
+    assert.deepEqual(
+      notes.map((note) => isKeptOut(note)?.key ?? null),
+      ["type", null, "type", "publish", null],
+    );
   });
 });
 

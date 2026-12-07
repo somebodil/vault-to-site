@@ -16,6 +16,22 @@ describe("lock", () => {
     assert.deepEqual(await unlock(keys, "p", await lock(keys, "p", new Uint8Array(0))), new Uint8Array(0));
   });
 
+  it("opens a locked file that lies in a part of larger bytes", async () => {
+    const keys = await keysOf("correct horse battery");
+    const bytes = new Uint8Array(1000).map((_, at) => at % 251);
+    const locked = await lock(keys, "p", bytes);
+    const around = new Uint8Array(locked.length + 10).fill(9);
+    around.set(locked, 5);
+    assert.deepEqual(await unlock(keys, "p", around.subarray(5, 5 + locked.length)), bytes);
+  });
+
+  it("writes bytes as base64 as btoa does, also more than are handed over at once", () => {
+    const bytes = new Uint8Array(0x8000 * 2 + 7).map((_, at) => (at * 7) % 256);
+    assert.equal(toBase64(bytes), Buffer.from(bytes).toString("base64"));
+    assert.deepEqual(fromBase64(toBase64(bytes)), bytes);
+    assert.equal(toBase64(new Uint8Array(0)), "");
+  });
+
   it("gives the same locked file for the same content at the same path, and another for anything else", async () => {
     const keys = await keysOf("correct horse battery");
     const one = await lockText(keys, "data/n/a.html", "text");

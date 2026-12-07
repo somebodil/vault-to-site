@@ -6,8 +6,9 @@ import { snippetNames, snippetPath } from "../build/snippets.ts";
 import { signatureOf, type Choice, type VaultFile } from "../select/choose.ts";
 import { parseExcludeRules } from "../select/exclude.ts";
 import { propertyProblems } from "../select/properties.ts";
-import { missingLeftOut, nameOf, parentOf, setTick, ticker } from "../select/ticks.ts";
+import { missingLeftOut, setTick } from "../select/ticks.ts";
 import { placeOf, type Settings } from "../settings.ts";
+import { TickTree } from "./tick-tree.ts";
 
 /** What the dialog needs of the plugin */
 interface BuildHost {
@@ -15,19 +16,6 @@ interface BuildHost {
   version: string;
   save(): Promise<void>;
 }
-
-interface Folder {
-  path: string;
-  name: string;
-  folders: Folder[];
-  files: string[];
-  /** How many files are inside, however deep */
-  total: number;
-}
-
-/** One collator for all names: `localeCompare` with options makes a new one for every pair it compares */
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-const byName = (a: string, b: string): number => collator.compare(a, b);
 
 /**
  * The dialog a site is built from. It has three steps: choosing what goes in,
@@ -78,12 +66,17 @@ export class BuildModal extends Modal {
     });
 
     let files: VaultFile[] = [];
-    let notes: VaultFile[] = [];
-    let root: Folder = toTree([]);
     /** Ticked notes that a rule keeps out, with the rule */
     let keptOut = new Map<string, string>();
     const summary = contentEl.createDiv({ cls: "vault-to-site-summary" });
-    const treeEl = contentEl.createDiv({ cls: "vault-to-site-tree" });
+    const tree = new TickTree(contentEl.createDiv({ cls: "vault-to-site-tree" }), this.app.vault.getName(), this.openFolders, (path, value) => {
+      this.change((settings) => {
+        settings.ticks = setTick(settings.ticks, path, value);
+      });
+      plan();
+      drawTree();
+    });
+    const drawTree = (): void => tree.draw(this.settings.ticks, keptOut);
     let review: { setDisabled(disabled: boolean): unknown } | null = null;
 
     /** Works out what a build would hold, and says it above the tree */
@@ -112,97 +105,6 @@ export class BuildModal extends Modal {
       review?.setDisabled(invalid.length > 0 || choice.notes.length + choice.files.length === 0);
     };
 
-    const drawTree = (): void => {
-      const isTicked = ticker(this.settings.ticks);
-      // How many files are ticked inside each folder, in one pass over the files
-      const ticked = new Map<string, number>();
-      for (const file of notes) {
-        if (!isTicked(file.path)) {
-          continue;
-        }
-        for (let at = parentOf(file.path); at !== null; at = parentOf(at)) {
-          ticked.set(at, (ticked.get(at) ?? 0) + 1);
-        }
-      }
-      const stateOf = (folder: Folder): "on" | "off" | "some" => {
-        const n = ticked.get(folder.path) ?? 0;
-        if (folder.total === 0) {
-          return isTicked(folder.path) ? "on" : "off";
-        }
-        return n === 0 ? "off" : n === folder.total ? "on" : "some";
-      };
-
-      const scroll = treeEl.scrollTop;
-      treeEl.empty();
-      const row = (parent: HTMLElement, path: string, name: string, state: "on" | "off" | "some", folder: Folder | null): HTMLElement => {
-        const line = parent.createDiv({ cls: "vault-to-site-row" });
-        const arrow = line.createSpan({ cls: "vault-to-site-arrow" });
-        const label = line.createEl("label", { cls: "vault-to-site-label" });
-        const box = label.createEl("input", { type: "checkbox" });
-        box.checked = state === "on";
-        box.indeterminate = state === "some";
-        box.toggleClass("is-some", state === "some");
-        box.addEventListener("change", () => {
-          this.change((settings) => {
-            settings.ticks = setTick(settings.ticks, path, state !== "on");
-          });
-          plan();
-          drawTree();
-        });
-        label.createSpan({ cls: folder !== null ? "vault-to-site-folder-name" : "vault-to-site-file-name", text: name });
-        if (folder === null) {
-          const rule = state === "on" ? keptOut.get(path) : undefined;
-          if (rule !== undefined) {
-            line.addClass("is-kept-out");
-            line.createSpan({ cls: "vault-to-site-count", text: rule });
-          }
-          return line;
-        }
-        // Opening or closing a folder changes neither the ticks nor what a build would hold: only the rows of
-        // this folder are made or taken away, with the counts this drawing of the tree has worked out
-        const toggle = (): void => {
-          const isOpen = !this.openFolders.has(path);
-          if (isOpen) {
-            this.openFolders.add(path);
-            const children = createDiv({ cls: "vault-to-site-children" });
-            line.after(children);
-            draw(children, folder);
-          } else {
-            this.openFolders.delete(path);
-            // The rows of an open folder are in the element right after its own row
-            const children = line.nextElementSibling;
-            if (children?.hasClass("vault-to-site-children") === true) {
-              children.remove();
-            }
-          }
-          arrow.setText(isOpen ? "▾" : "▸");
-        };
-        arrow.setText(this.openFolders.has(path) ? "▾" : "▸");
-        arrow.addClass("is-folder");
-        arrow.addEventListener("click", toggle);
-        line
-          .createSpan({ cls: "vault-to-site-count", text: `${String(ticked.get(path) ?? 0)} / ${String(folder.total)}` })
-          .addEventListener("click", toggle);
-        return line;
-      };
-      const draw = (parent: HTMLElement, folder: Folder): void => {
-        for (const inner of folder.folders) {
-          row(parent, inner.path, inner.name, stateOf(inner), inner);
-          if (this.openFolders.has(inner.path)) {
-            draw(parent.createDiv({ cls: "vault-to-site-children" }), inner);
-          }
-        }
-        for (const file of folder.files) {
-          row(parent, file, nameOf(file), isTicked(file) ? "on" : "off", null);
-        }
-      };
-      row(treeEl, "", this.app.vault.getName(), stateOf(root), root).addClass("is-root");
-      if (this.openFolders.has("")) {
-        draw(treeEl.createDiv({ cls: "vault-to-site-children" }), root);
-      }
-      treeEl.scrollTop = scroll;
-    };
-
     /** After typing: the vault is worked through once the keys have stopped, not at each of them */
     let typing = 0;
     const afterTyping = (): void => {
@@ -216,15 +118,13 @@ export class BuildModal extends Modal {
     /** Reads the files of the vault again: what a build writes is not among them, so they change with where it writes */
     const readFiles = (): void => {
       files = readVault(this.app, this.settings);
-      // Only notes are ticked, so only notes are in the tree
-      notes = files.filter((file) => file.isNote);
-      root = toTree(notes.map((file) => file.path));
+      tree.setNotes(files.filter((file) => file.isNote).map((file) => file.path));
       plan();
       drawTree();
     };
 
     /** An input of a rule: what is typed is kept, and an input that does not work is marked, until it is corrected */
-    const ruleInput = (input: TextComponent | TextAreaComponent, key: "exclude" | "properties" | "include" | "only" | "extra" | "snippets", isBroken?: (value: string) => boolean): void => {
+    const ruleInput = (input: TextComponent | TextAreaComponent, key: "exclude" | "properties" | "include" | "only" | "extra", isBroken?: (value: string) => boolean): void => {
       input.setValue(this.settings[key]);
       const mark = (): void => {
         if (isBroken !== undefined) {
@@ -293,8 +193,15 @@ export class BuildModal extends Modal {
         `Names of CSS snippets of this vault, separated by commas, as Appearance lists them. Each is read from ${this.app.vault.configDir}/snippets and goes into the site after its style sheet, and a note keeps the classes its cssclasses give it. Empty for none: the site does not take the snippets that are on in Obsidian.`,
       )
       .addText((text) => {
-        text.setPlaceholder("wide-tables, fixed-cols");
-        ruleInput(text, "snippets");
+        // Not a rule: what goes into the site does not change with it, so the vault is not worked through again
+        text
+          .setPlaceholder("wide-tables, fixed-cols")
+          .setValue(this.settings.snippets)
+          .onChange((value) => {
+            this.change((settings) => {
+              settings.snippets = value;
+            });
+          });
       });
 
     const place = new Setting(contentEl);
@@ -611,31 +518,4 @@ function cutLines(choice: Choice): string[] {
     }
   }
   return [...byNote].map(([from, to]) => `${from}  →  ${to.join(", ")}`);
-}
-
-/** The folders of the vault, made from the paths of its files */
-function toTree(paths: readonly string[]): Folder {
-  const root: Folder = { path: "", name: "", folders: [], files: [], total: 0 };
-  const folders = new Map<string, Folder>([["", root]]);
-  const folderOf = (path: string): Folder => {
-    const known = folders.get(path);
-    if (known !== undefined) {
-      return known;
-    }
-    const folder: Folder = { path, name: nameOf(path), folders: [], files: [], total: 0 };
-    folders.set(path, folder);
-    folderOf(parentOf(path) ?? "").folders.push(folder);
-    return folder;
-  };
-  for (const path of paths) {
-    folderOf(parentOf(path) ?? "").files.push(path);
-    for (let at = parentOf(path); at !== null; at = parentOf(at)) {
-      folderOf(at).total++;
-    }
-  }
-  for (const folder of folders.values()) {
-    folder.folders.sort((a, b) => byName(a.name, b.name));
-    folder.files.sort((a, b) => byName(nameOf(a), nameOf(b)));
-  }
-  return root;
 }

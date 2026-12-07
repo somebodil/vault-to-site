@@ -271,7 +271,6 @@ body {
 body.v2s,
 body.v2s-lock-page {
   margin: 0;
-  background-color: var(--v2s-bg);
   color: var(--v2s-text);
   font-family: var(--v2s-font);
   -webkit-font-smoothing: antialiased;
@@ -283,6 +282,7 @@ body.v2s-lock-page {
 body.v2s {
   height: 100dvh;
   overflow: hidden;
+  background-color: var(--v2s-bg);
 }
 
 /* Boxes are sized with their padding. Not the formulas, which MathJax sizes as it drew them. */
@@ -926,7 +926,6 @@ body.v2s {
 
 .v2s .markdown-rendered .task-list-item-checkbox {
   appearance: none;
-  -webkit-appearance: none;
   position: relative;
   width: 1.05em;
   height: 1.05em;
@@ -1748,11 +1747,8 @@ video.v2s-left-out {
 
 /* ---- Settings: rows in groups, under the name of each group ---- */
 
-.v2s-settings {
-  width: min(600px, 100%);
-}
-
 .v2s-modal .v2s-settings {
+  width: min(600px, 100%);
   background-color: var(--v2s-bg-grouped);
 }
 
@@ -2483,7 +2479,6 @@ body.v2s-lock-page {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
   min-height: 100dvh;
   padding: 24px;
 }

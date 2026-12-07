@@ -1,8 +1,7 @@
 import { noteLines } from "../lines.ts";
 import type { LockKeys } from "../lock.ts";
-import { fileAddress, lineAddress, type NotePage, type NotePlace, readNoteAddress, type SearchPart, type SiteGlobal, type SiteIndex, titleOf } from "../site-format.ts";
-import { chosenTheme, el, iconButton, kept, loadData, setIcon } from "./dom.ts";
-import { missingParts, type Haystack } from "./find.ts";
+import { fileAddress, lineAddress, type NotePlace, readNoteAddress, type SiteGlobal, type SiteIndex, titleOf } from "../site-format.ts";
+import { chosenTheme, el, iconButton, kept, loadData, openModal, setIcon } from "./dom.ts";
 import { createFind } from "./find-in-files.ts";
 import { addFolding, foldCallout, openCallouts, unfoldFor } from "./fold.ts";
 import { createGoToFile } from "./go-to-file.ts";
@@ -10,21 +9,22 @@ import { graphView } from "./graph.ts";
 import { dressEmbeds, dressLists, dressPdfs } from "./dress.ts";
 import { ACTIONS, defaultsOf, hotkeyOf, isTyped, readHotkeys, sameHotkey, writeHotkeys, type Action, type Hotkey } from "./hotkeys.ts";
 import { lineView } from "./line-view.ts";
-import { lockAgain, lockedData, lockedFiles, openLocked, type LockedFiles } from "./lock.ts";
+import { lockAgain, lockedData, lockedFiles, openLocked } from "./lock.ts";
 import { outlineView } from "./outline.ts";
 import { classesOf, copyText, fileView, findHeading, noteBlocks, noteClassSetter, noteNodes, noteOfAddress, propertiesView, sameAddress } from "./note.ts";
 import { watchPreviews } from "./preview.ts";
 import { closePrompt } from "./prompt.ts";
 import { openSettings } from "./settings.ts";
+import { createStore } from "./store.ts";
 import { watchSwipe, type Side } from "./swipe.ts";
 import { buildTree, homeNote, treeView } from "./tree.ts";
 import { zoomDiagrams } from "./zoom.ts";
 
 /**
  * The script of the site. It draws a frame like that of Obsidian, with the
- * classes Obsidian uses, so that the style sheets copied from Obsidian give
- * it the same look: the tree of files on the left, the note in the middle,
- * the outline and the backlinks on the right.
+ * classes Obsidian uses, which the style sheet of the site and the CSS
+ * snippets of a vault are written for: the tree of files on the left, the
+ * note in the middle, the outline and the backlinks on the right.
  *
  * The address after index.html says which note is open: `#/<id>`,
  * `#/<id>/<heading>`, or `#/<id>:L12-L20` for lines of it. So the buttons of
@@ -32,97 +32,19 @@ import { zoomDiagrams } from "./zoom.ts";
  * passed on.
  */
 
-/**
- * The notes that are loaded, the one used last at the end. Not all that were
- * ever asked for: a note is asked for when the pointer only rests on a link
- * to it, and a long visit to a large site would hold hundreds that were
- * never read.
- */
-const pages = new Map<string, NotePage>();
-const MOST_PAGES = 60;
-/** The texts to search in, as they arrive: each part at its number, in whatever order they come */
-const textParts: Haystack[][] = [];
-/** The parts that could not be loaded the last time they were asked for: a search goes on without them */
-const failedParts = new Set<number>();
-/** How many parts of the text to search in are loaded at a time: each is a frame, a page of its own, while it loads */
-const PARTS_AT_A_TIME = 6;
-
 // The list of what there is comes with the page itself (index.html loads it as a script): the site starts with it
 (window as unknown as { __site: SiteGlobal }).__site = {
   index: (index) => start(index, null),
   // A locked site: its list is opened with the password first (lock.ts)
-  locked: (site) =>
-    openLocked(site, (index, keys) => {
-      opener = keys;
-      start(index, lockedFiles(keys, index));
-    }),
+  locked: (site) => openLocked(site, start),
 };
 
-/** The keys of a locked site, once it is opened: null for a site that everyone can read */
-let opener: LockKeys | null = null;
-
-/** What a document of the data holds: opened first, in a locked site */
-async function siteData(path: string): Promise<unknown> {
-  return opener === null ? loadData(path) : (JSON.parse(await lockedData(opener, path)) as unknown);
-}
-
-function keepPage(id: string, page: NotePage): void {
-  pages.delete(id);
-  pages.set(id, page);
-  for (const oldest of pages.keys()) {
-    if (pages.size <= MOST_PAGES) {
-      break;
-    }
-    pages.delete(oldest);
-  }
-}
-
-function isPage(data: unknown): data is NotePage {
-  const page = data as Partial<NotePage> | null;
-  return typeof page === "object" && page !== null && typeof page.html === "string" && Array.isArray(page.props) && Array.isArray(page.h);
-}
-
-/** Takes a part of the text to search in, as its document of the data holds it */
-function keepSearchPart(part: number, data: unknown): void {
-  if (!Array.isArray(data)) {
-    return;
-  }
-  const entries = (data as unknown[]).filter(
-    (entry): entry is SearchPart[number] => Array.isArray(entry) && typeof entry[0] === "string" && typeof entry[1] === "string" && typeof entry[2] === "number",
-  );
-  textParts[part] = entries.map(([id, text, lines]) => ({ id, text, lines }));
-}
-
-/** The notes that are being loaded, so that one note is asked for once */
-const loading = new Map<string, Promise<void>>();
-
-async function loadNote(id: string): Promise<NotePage | null> {
-  if (!pages.has(id)) {
-    let request = loading.get(id);
-    if (request === undefined) {
-      request = siteData(`data/n/${id}.html`).then(
-        (data) => {
-          if (isPage(data)) {
-            keepPage(id, data);
-          }
-        },
-        () => undefined,
-      );
-      loading.set(id, request);
-    }
-    await request;
-    loading.delete(id);
-  }
-  const page = pages.get(id);
-  if (page !== undefined) {
-    // Used now: it is the last to give way
-    keepPage(id, page);
-  }
-  return page ?? null;
-}
-
-/** @param locked the files of a locked site, which are opened before they are shown, or null */
-function start(index: SiteIndex, locked: LockedFiles | null): void {
+/** @param keys the keys of a locked site, once it is opened: null for a site that everyone can read */
+function start(index: SiteIndex, keys: LockKeys | null): void {
+  /** The notes and the texts to search in. A document of the data of a locked site is opened first. */
+  const store = createStore(keys === null ? loadData : async (path) => JSON.parse(await lockedData(keys, path)) as unknown, index.searchParts);
+  /** The files of a locked site, which are opened before they are shown, or null */
+  const locked = keys === null ? null : lockedFiles(keys, index);
   /** Takes the addresses of locked files from a note that was read, before the browser asks for them */
   const takeLocked =
     locked === null
@@ -175,7 +97,7 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
   // its way while they are. It is shown at the end, when everything it is shown with is there.
   const opening = noteOfAddress(window.location.hash, firstId);
   if (index.notes[opening] !== undefined) {
-    void loadNote(opening);
+    void store.note(opening);
   }
   /** For every note, the notes that link to it */
   const linkedFrom = new Map<string, string[]>();
@@ -204,62 +126,17 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
     window.location.hash = address;
   };
   const goToFile = createGoToFile({ index, isMac, go: (id, newTab) => goToNote(id, null, newTab) });
-  /** What is told when a part of the text arrives, or could not be loaded, while the parts are being asked for */
-  let onPart: (() => void)[] | null = null;
-  const find = createFind({
-    index,
-    icons,
-    isMac,
-    partOf: (part) => textParts[part] ?? (failedParts.has(part) ? null : undefined),
-    load(arrived) {
-      if (onPart !== null) {
-        onPart.push(arrived);
-        return;
-      }
-      // A part that could not be loaded before is asked for again
-      failedParts.clear();
-      const missing = missingParts(textParts, index.searchParts);
-      if (missing.length === 0) {
-        return;
-      }
-      const told = [arrived];
-      onPart = told;
-      // A few at a time, in the order of their numbers: a search goes through them in that order. Each part
-      // is waited for by itself: one that cannot be loaded does not end the wait for the others.
-      const next = (): Promise<void> => {
-        const part = missing.shift();
-        if (part === undefined) {
-          return Promise.resolve();
-        }
-        return siteData(`data/s/${String(part)}.html`)
-          .then(
-            (data) => keepSearchPart(part, data),
-            () => undefined,
-          )
-          .then(() => {
-            if (textParts[part] === undefined) {
-              failedParts.add(part);
-            }
-            told.forEach((tell) => tell());
-          })
-          .then(next);
-      };
-      void Promise.all(Array.from({ length: Math.min(PARTS_AT_A_TIME, missing.length) }, next)).then(() => {
-        onPart = null;
-      });
-    },
-    go: goToNote,
-  });
+  const find = createFind({ index, icons, isMac, partOf: store.part, load: store.loadParts, go: goToNote });
 
   // ---- Frame ----
+  const triangle = icons["chevron-down"] ?? "";
   const openFolders = new Set<string>(readList(kept.get("folders")));
-  const tree = treeView(root, index, icons["chevron-down"] ?? "", openFolders, () => {
+  const tree = treeView(root, index, triangle, openFolders, () => {
     kept.set("folders", JSON.stringify([...openFolders]));
   });
   const sizer = el("div", { cls: "markdown-preview-sizer markdown-preview-section" });
   const viewClass = index.viewClass;
   const canFold = (what: "headings" | "lists"): boolean => ` ${viewClass} `.includes(` allow-fold-${what} `);
-  const triangle = icons["chevron-down"] ?? "";
   // A box of a task or of a property shows what the note says. It is not for ticking: nothing would keep the tick.
   document.addEventListener(
     "click",
@@ -354,8 +231,9 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
       // A heading on the page that the list does not know, as one inside a callout, does not shift the others.
       const text = outlineHeadings[at]?.[1] ?? "";
       const before = outlineHeadings.slice(0, at).filter(([, other]) => other === text).length;
-      const same = ownHeadings().filter((h) => (h.getAttribute("data-heading") ?? h.textContent.trim()) === text);
-      const target = same[before] ?? same[0] ?? ownHeadings()[at];
+      const own = ownHeadings();
+      const same = own.filter((h) => headingText(h) === text);
+      const target = same[before] ?? same[0] ?? own[at];
       if (target !== undefined) {
         bring(target, "start");
       }
@@ -397,24 +275,10 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
         window.location.hash = "#/" + id;
       },
     });
-    const closeGraph = (): void => {
+    const closeGraph = openModal(icons, "v2s-graph-modal", [whole.el], () => {
       isGraphOpen = false;
       whole.stop();
-      modal.remove();
-      window.removeEventListener("keydown", onKey);
-    };
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        closeGraph();
-      }
-    };
-    const bg = el("div", { cls: "modal-bg" });
-    const closeButton = iconButton(icons, "x", "Close", closeGraph);
-    closeButton.classList.add("v2s-modal-close");
-    const modal = el("div", { cls: "modal-container mod-dim v2s-modal" }, [bg, el("div", { cls: "modal v2s-graph-modal" }, [closeButton, whole.el])]);
-    bg.addEventListener("click", closeGraph);
-    window.addEventListener("keydown", onKey);
-    body.appendChild(modal);
+    });
     whole.show(Object.keys(index.notes), current === "" ? null : current);
   };
 
@@ -561,14 +425,9 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
     const file = index.files[id];
     const path = note?.p ?? file?.p;
     if (path === undefined) {
-      current = "";
-      sizer.replaceChildren(el("div", { cls: "v2s-empty", text: "This note is not part of the site." }));
       title.textContent = "";
       titleParent.textContent = "";
-      lines.set([]);
-      drawOutline([]);
-      backlinks.replaceChildren();
-      drawLocalGraph();
+      showNone([document.createTextNode("This note is not part of the site.")]);
       return;
     }
     // A note that is shown already is not drawn again for another place in it: what the reader folded stays folded
@@ -650,22 +509,16 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
       }
       parts.push(fileView(address, path));
     } else {
-      const page = await loadNote(id);
+      const page = await store.note(id);
       if (turn !== drawing) {
         return false;
       }
       putName();
       if (page === null) {
-        // Nothing of the note before is left standing, as if it were this one, and the note can be asked for again
-        current = "";
+        // The note can be asked for again
         const again = el("a", { text: "Try again", attr: { href: "#", role: "button" } });
         again.addEventListener("click", () => void show(place));
-        sizer.replaceChildren(el("div", { cls: "v2s-empty" }, [document.createTextNode("This note could not be loaded. "), again]));
-        setNoteClasses([]);
-        lines.set([]);
-        drawOutline([]);
-        backlinks.replaceChildren();
-        drawLocalGraph();
+        showNone([document.createTextNode("This note could not be loaded. "), again]);
         return false;
       }
       if (page.props.length > 0) {
@@ -693,13 +546,26 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
     return true;
   };
 
+  /** Shows what is said in place of a note: nothing of the note before is left standing, as if it were this one */
+  const showNone = (said: Node[]): void => {
+    current = "";
+    sizer.replaceChildren(el("div", { cls: "v2s-empty" }, said));
+    setNoteClasses([]);
+    lines.set([]);
+    drawOutline([]);
+    backlinks.replaceChildren();
+    drawLocalGraph();
+  };
+
   /** The headings of the note itself, not those of notes embedded in it */
   const ownHeadings = (): HTMLElement[] =>
     Array.from(sizer.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")).filter((h) => h.closest(".markdown-embed") === null);
 
+  /** The text of a heading, as the outline and an address have it */
+  const headingText = (h: HTMLElement): string => h.getAttribute("data-heading") ?? h.textContent.trim();
+
   /** The heading an address names: as it is written, or else as Obsidian would still find it */
-  const headingEl = (heading: string): HTMLElement | null =>
-    findHeading(ownHeadings(), (h) => h.getAttribute("data-heading") ?? h.textContent.trim(), heading);
+  const headingEl = (heading: string): HTMLElement | null => findHeading(ownHeadings(), headingText, heading);
 
   const drawOutline = (headings: [number, string][]): void => {
     outlineHeadings = headings;
@@ -788,7 +654,7 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
       window.clearTimeout(resting);
       const id = linked(event);
       if (id !== undefined) {
-        resting = window.setTimeout(() => void loadNote(id), 80);
+        resting = window.setTimeout(() => void store.note(id), 80);
       }
     },
     { passive: true },
@@ -799,7 +665,7 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
     (event) => {
       const id = linked(event);
       if (id !== undefined) {
-        void loadNote(id);
+        void store.note(id);
       }
     },
     { passive: true },
@@ -807,7 +673,7 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
 
   watchPreviews(app, {
     isNote: (id) => index.notes[id] !== undefined,
-    load: loadNote,
+    load: store.note,
     dress: (view) => dress(view, false),
     prepare: takeLocked,
   });

@@ -1,4 +1,4 @@
-import { el, iconButton, onPress, setIcon } from "./dom.ts";
+import { el, iconButton, onPress, openModal, setIcon } from "./dom.ts";
 import { ACTIONS, hotkeyOf, hotkeyText, isDefault, isInUse, sameHotkey, type Action, type Hotkey, type Hotkeys } from "./hotkeys.ts";
 
 export interface SettingsHost {
@@ -33,7 +33,7 @@ export function openSettings(host: SettingsHost): void {
       for (const hotkey of keys) {
         const remove = el("span", { cls: "setting-hotkey-icon setting-delete-hotkey", attr: { "aria-label": "Delete hotkey", role: "button", tabindex: "0" } });
         setIcon(remove, icons, "x", "Delete hotkey");
-        remove.addEventListener("click", () => {
+        onPress(remove, () => {
           host.setHotkeys(
             action,
             keys.filter((other) => other !== hotkey),
@@ -138,23 +138,10 @@ export function openSettings(host: SettingsHost): void {
 
   const heading = (name: string): HTMLElement => el("div", { cls: "setting-item setting-item-heading" }, [el("div", { cls: "setting-item-info" }, [el("div", { cls: "setting-item-name", text: name })])]);
 
-  const close = (): void => {
-    stopRecording?.();
-    window.removeEventListener("keydown", onKey);
-    modal.remove();
-  };
-  const onKey = (event: KeyboardEvent): void => {
-    if (event.key === "Escape") {
-      close();
-    }
-  };
-  const bg = el("div", { cls: "modal-bg" });
-  const closeButton = iconButton(icons, "x", "Close", close);
-  closeButton.classList.add("v2s-modal-close");
-  const modal = el("div", { cls: "modal-container mod-dim v2s-modal" }, [
-    bg,
-    el("div", { cls: "modal v2s-settings" }, [
-      closeButton,
+  openModal(
+    icons,
+    "v2s-settings",
+    [
       el("div", { cls: "modal-title", text: "Settings" }),
       el("div", { cls: "modal-content vertical-tab-content" }, [
         heading("Display"),
@@ -168,9 +155,7 @@ export function openSettings(host: SettingsHost): void {
         heading("Hotkeys"),
         ...(Object.keys(ACTIONS) as Action[]).map(hotkeyRow),
       ]),
-    ]),
-  ]);
-  bg.addEventListener("click", close);
-  window.addEventListener("keydown", onKey);
-  document.body.appendChild(modal);
+    ],
+    () => stopRecording?.(),
+  );
 }

@@ -46,7 +46,7 @@ export function watchPreviews(root: HTMLElement, host: PreviewHost): void {
     }
     popover?.remove();
     const view = el("div", { cls: "markdown-preview-view markdown-rendered" });
-    view.classList.add(...classesOf(page).filter((name) => !view.classList.contains(name)));
+    view.classList.add(...classesOf(page));
     // The window shows a part of the note: its pictures are fetched as they come into sight
     view.append(...noteBlocks(noteNodes(page.html, true, host.prepare)));
     host.dress(view);

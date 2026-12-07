@@ -562,7 +562,7 @@ export function zoomDiagrams(root: ParentNode): void {
     }
   }
   for (const place of Array.from(root.querySelectorAll<HTMLElement>(".mermaid"))) {
-    if (zooms.has(place) || place.closest(".canvas-wrapper") !== null) {
+    if (zooms.has(place)) {
       continue;
     }
     const zoom = zoomDiagram(place);

@@ -46,6 +46,17 @@ function linesOf(text: string): string[] {
     .filter((line) => line !== "");
 }
 
+/**
+ * The two paths of a line as they are written: `to` all that is before the
+ * first colon, `from` what is after it, without the spaces around it. Null
+ * for a line that does not name a file.
+ */
+function pathsOf(line: string): { to: string; from: string } | null {
+  const colon = line.indexOf(":");
+  const from = colon < 0 ? "" : line.slice(colon + 1).trim();
+  return colon <= 0 || from === "" ? null : { to: line.slice(0, colon), from };
+}
+
 /** The folders a path lies in, from the nearest one up: `a/b` and `a` for `a/b/c.pdf` */
 function foldersOf(path: string): string[] {
   const folders: string[] = [];
@@ -82,17 +93,17 @@ export function planExtra(
   /** The folders that the paths taken so far lie in, by their small letters, each with one of those paths */
   const folders = new Map<string, string>();
   for (const line of linesOf(text)) {
-    const colon = line.indexOf(":");
-    const written = colon < 0 ? "" : line.slice(colon + 1).trim();
-    if (colon <= 0 || written === "") {
+    const paths = pathsOf(line);
+    if (paths === null) {
       invalid.push(`"${line}" does not name a file for the site: write it as path in the site: path in the vault.`);
       continue;
     }
-    const to = sitePath(line.slice(0, colon), own);
+    const to = sitePath(paths.to, own);
     if (to === null) {
-      invalid.push(`"${line.slice(0, colon).trim()}" cannot be the path of a file in the site.`);
+      invalid.push(`"${paths.to.trim()}" cannot be the path of a file in the site.`);
       continue;
     }
+    const written = paths.from;
     const from = normal(written);
     const kind = kindOf(from);
     if (kind === "none") {
@@ -144,14 +155,13 @@ export function renameExtra(text: string, moved: (path: string) => string, norma
   return text
     .split("\n")
     .map((line) => {
-      const colon = line.indexOf(":");
-      const written = colon < 0 ? "" : line.slice(colon + 1).trim();
-      if (colon <= 0 || written === "") {
+      const paths = pathsOf(line);
+      if (paths === null) {
         return line;
       }
-      const from = normal(written);
+      const from = normal(paths.from);
       const now = moved(from);
-      return now === from ? line : `${line.slice(0, colon).trim()}: ${now}`;
+      return now === from ? line : `${paths.to.trim()}: ${now}`;
     })
     .join("\n");
 }

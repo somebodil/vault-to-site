@@ -101,10 +101,16 @@ const newDocument = () => mathjax.document("", { InputJax: new TeX({ packages: P
  *
  * A formula with a mistake in it is drawn all the same, with the mistake
  * marked, as MathJax does.
+ *
+ * MathJax is made ready for the note at its first formula: that takes about a
+ * millisecond, and many notes have none.
  */
 export function mathDrawer(): (tex: string, display: boolean) => MathNode {
-  const doc = newDocument();
-  return (tex, display) => treeOf(doc.convert(tex, { display }) as LiteElement);
+  let doc: ReturnType<typeof newDocument> | null = null;
+  return (tex, display) => {
+    doc ??= newDocument();
+    return treeOf(doc.convert(tex, { display }) as LiteElement);
+  };
 }
 
 /** The style sheet the formulas need, the same for every one of them: how the box of a formula stands in a line */
@@ -115,8 +121,11 @@ export function mathStyles(): string {
 
 function treeOf(node: LiteNode): MathNode {
   const kind = adaptor.kind(node);
-  if (kind === "#text" || kind === "#comment") {
-    return kind === "#text" ? adaptor.value(node) : "";
+  if (kind === "#text") {
+    return adaptor.value(node);
+  }
+  if (kind === "#comment") {
+    return "";
   }
   const element = node as LiteElement;
   return {

@@ -50,12 +50,12 @@ export function createGoToFile(host: GoToFileHost): { open: () => void } {
     const draw = (): void => {
       const typed = foldName(prompt.input.value.trim());
       // A query with a slash is a path: the folders count as well as the name
-      const of = (entry: (typeof names)[number]): string => (typed.includes("/") ? entry.foldedPath : entry.folded);
+      const isPath = typed.includes("/");
       shown =
         typed === ""
           ? names.filter((entry) => entry.isNote).slice(0, MOST_NAMES)
           : names
-              .map((entry) => ({ entry, score: foldedNameScore(typed, of(entry)) }))
+              .map((entry) => ({ entry, score: foldedNameScore(typed, isPath ? entry.foldedPath : entry.folded) }))
               .filter((x) => x.score > 0)
               .sort((a, b) => b.score - a.score)
               .slice(0, MOST_NAMES)

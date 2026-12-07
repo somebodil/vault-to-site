@@ -79,33 +79,54 @@ function squareOf(position: number, reach: number): number {
 /** One step. Returns how much the notes moved, a note on average: near zero when the picture has settled. */
 export function step(graph: Graph): number {
   const { nodes, links } = graph;
-  const reach = reachOf(nodes.length);
-  // Notes are sorted into squares of the size of the reach: a note is pushed by those in its square and the eight around it
+  const count = nodes.length;
+  const reach = reachOf(count);
+  const farthest = reach * reach;
+  // Notes are sorted into squares of the size of the reach: a note is pushed by those in its square and the eight around it.
+  // Two notes push each other once, when the first of them looks. A step runs many times a second for thousands of notes,
+  // so its loops count: the square of a note is worked out once, and a square passes over the notes before the one that
+  // looks at it once for all, not at every look.
   const span = 2 * FURTHEST_SQUARE + 3;
-  const squares = new Map<number, number[]>();
-  for (const [at, node] of nodes.entries()) {
-    const key = (squareOf(node.x, reach) + FURTHEST_SQUARE + 1) * span + squareOf(node.y, reach) + FURTHEST_SQUARE + 1;
-    const square = squares.get(key);
-    if (square === undefined) {
-      squares.set(key, [at]);
-    } else {
-      square.push(at);
-    }
-  }
-  for (const [at, node] of nodes.entries()) {
+  const squareX = new Float64Array(count);
+  const squareY = new Float64Array(count);
+  /** The notes in each square, in their order, and where the notes after the one that looks at the square start */
+  const squares = new Map<number, { notes: number[]; after: number }>();
+  for (let at = 0; at < count; at++) {
+    const node = nodes[at];
     const sx = squareOf(node.x, reach) + FURTHEST_SQUARE + 1;
     const sy = squareOf(node.y, reach) + FURTHEST_SQUARE + 1;
+    squareX[at] = sx;
+    squareY[at] = sy;
+    const key = sx * span + sy;
+    const square = squares.get(key);
+    if (square === undefined) {
+      squares.set(key, { notes: [at], after: 0 });
+    } else {
+      square.notes.push(at);
+    }
+  }
+  for (let at = 0; at < count; at++) {
+    const node = nodes[at];
+    const sx = squareX[at];
+    const sy = squareY[at];
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
-        for (const other of squares.get((sx + dx) * span + sy + dy) ?? []) {
-          if (other <= at) {
-            continue;
-          }
+        const square = squares.get((sx + dx) * span + sy + dy);
+        if (square === undefined) {
+          continue;
+        }
+        // The notes look at the squares in their order: those up to this one are passed for good
+        const inSquare = square.notes;
+        while (square.after < inSquare.length && inSquare[square.after] <= at) {
+          square.after++;
+        }
+        for (let i = square.after; i < inSquare.length; i++) {
+          const other = inSquare[i];
           const b = nodes[other];
           let x = node.x - b.x;
           let y = node.y - b.y;
           let distance = x * x + y * y;
-          if (distance > reach * reach) {
+          if (distance > farthest) {
             continue;
           }
           if (distance < 0.01) {

@@ -119,25 +119,24 @@ export function openPrompt(options: PromptOptions): Prompt {
       inputs[(now + (event.shiftKey ? inputs.length - 1 : 1)) % inputs.length]?.focus();
     }
   });
-  results.addEventListener("click", (event) => {
+  /** The place of the result that the pointer is on, or -1 */
+  const rowOf = (event: MouseEvent): number => {
     const row = event.target instanceof Element ? event.target.closest(".suggestion-item") : null;
-    const chosen = row === null ? -1 : rows.indexOf(row as HTMLElement);
-    if (chosen !== -1) {
-      choose(chosen, isNewTab(event));
-    }
+    return row === null ? -1 : rows.indexOf(row as HTMLElement);
+  };
+  results.addEventListener("click", (event) => {
+    choose(rowOf(event), isNewTab(event));
   });
   // The middle button opens a result in a new tab, as it opens a link
   results.addEventListener("auxclick", (event) => {
-    const row = event.target instanceof Element ? event.target.closest(".suggestion-item") : null;
-    const chosen = row === null ? -1 : rows.indexOf(row as HTMLElement);
+    const chosen = rowOf(event);
     if (event.button === 1 && chosen !== -1) {
       event.preventDefault();
       choose(chosen, true);
     }
   });
   results.addEventListener("mousemove", (event) => {
-    const row = event.target instanceof Element ? event.target.closest(".suggestion-item") : null;
-    const over = row === null ? -1 : rows.indexOf(row as HTMLElement);
+    const over = rowOf(event);
     if (over !== -1 && over !== at) {
       select(over, false);
     }

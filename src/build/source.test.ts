@@ -167,6 +167,38 @@ describe("prepareSource", () => {
     assert.deepEqual(kinds(part.pieces), ["callout", "link", "callout"]);
     assert.ok(part.markdown.startsWith(`> ${tokenOf(0)} Callout`));
   });
+
+  it("takes nothing out of a block of code or a formula of its own lines, and draws what is in the text of a footnote", () => {
+    const text = "Intro [^a] and $x$.\n\n[^a]: Says [[B]] and $y$ with #t.\n\n- item\n  ```js\n  #u [[C]] [^a]\n  ```\n> $$\n> [[D]]\n> $$\n\nAfter [[E]].\n";
+    const span = (words: string, from = 0): Span => ({ from: text.indexOf(words, from), to: text.indexOf(words, from) + words.length });
+    const link = (name: string, from = 0) => ({ ...span(`[[${name}]]`, from), link: name, original: `[[${name}]]`, displayText: name });
+    const fence = text.indexOf("```js");
+    const meta: NoteMeta = {
+      ...EMPTY,
+      links: [link("B"), link("C"), link("D"), link("E")],
+      tags: [
+        { ...span("#t"), tag: "#t" },
+        { ...span("#u"), tag: "#u" },
+      ],
+      footnotes: [{ ...span("[^a]: Says [[B]] and $y$ with #t."), id: "a" }],
+      footnoteRefs: [
+        { ...span("[^a]"), id: "a" },
+        { ...span("[^a]", fence), id: "a" },
+      ],
+    };
+    const { pieces, notes } = prepareSource(text, meta);
+    assert.deepEqual(pieces, [
+      { kind: "footnote", number: 1, original: "[^a]" },
+      { kind: "math", tex: "x", display: false, isBlock: false },
+      { kind: "link", link: "B", written: "[[B]]" },
+      { kind: "math", tex: "y", display: false, isBlock: false },
+      { kind: "tag", tag: "#t" },
+      { kind: "code", lang: "js", code: "#u [[C]] [^a]" },
+      { kind: "math", tex: "[[D]]", display: true, isBlock: true },
+      { kind: "link", link: "E", written: "[[E]]" },
+    ]);
+    assert.deepEqual(notes, [{ number: 1, markdown: `Says [B](${LINK_BASE}2) and ${tokenOf(3)} with ${tokenOf(4)}.` }]);
+  });
 });
 
 describe("findBlocks", () => {

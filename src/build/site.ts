@@ -359,11 +359,11 @@ async function build(
     // A file at a path of its own that the notes use as well is copied once, below, to that path
     await severalAtATime(layout.copies.length, output.copiesAtATime, async (at) => {
       check();
-      const [from, to] = layout.copies[at] ?? ["", ""];
+      const [from, to] = layout.copies[at];
       progress(done, total, from);
-      if (from !== "" && sealed === null) {
+      if (sealed === null) {
         await output.copy(from, to);
-      } else if (from !== "" && sealed !== null) {
+      } else {
         const bytes = new Uint8Array(await app.vault.adapter.readBinary(from));
         await output.text(to, dataDocument(toBase64(await lock(sealed.keys, to, bytes))));
       }

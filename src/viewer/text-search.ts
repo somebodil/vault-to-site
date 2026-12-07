@@ -361,7 +361,7 @@ export class SearchRunner {
       return;
     }
     const hasMore = search.matches.length > this.listed;
-    const isTime = search.done || search.matches.length >= this.limit || performance.now() - this.listedAt >= LIST_AGAIN_MS;
+    const isTime = search.matches.length >= this.limit || performance.now() - this.listedAt >= LIST_AGAIN_MS;
     if (this.givenUp !== null || (hasMore && isTime) || search.done) {
       this.host.listAgain();
     }

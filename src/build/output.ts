@@ -701,18 +701,18 @@ export class ZipOutput implements SiteOutput {
   private async write(piece: Uint8Array): Promise<void> {
     // The bytes as a buffer of their own: the ones of a file that was read are that already
     const whole = piece.byteOffset === 0 && piece.byteLength === piece.buffer.byteLength ? piece : piece.slice();
-    const buffer = { length: whole.length, buffer: whole.buffer as ArrayBuffer };
+    const buffer = whole.buffer as ArrayBuffer;
     if (this.onDisk === 0) {
-      await checked(this.adapter, this.part, buffer.length, () => this.adapter.writeBinary(this.part, buffer.buffer));
-    } else if (buffer.length > 0) {
-      await this.adapter.appendBinary(this.part, buffer.buffer);
+      await checked(this.adapter, this.part, whole.length, () => this.adapter.writeBinary(this.part, buffer));
+    } else if (whole.length > 0) {
+      await this.adapter.appendBinary(this.part, buffer);
       const size = (await this.adapter.stat(this.part))?.size;
-      if (size !== this.onDisk + buffer.length) {
+      if (size !== this.onDisk + whole.length) {
         // What was added cannot be taken back, so the archive is not repaired here
-        throw new Error(`"${this.path}" could not be written: it has ${String(size ?? "no")} bytes of ${String(this.onDisk + buffer.length)}. Build again.`);
+        throw new Error(`"${this.path}" could not be written: it has ${String(size ?? "no")} bytes of ${String(this.onDisk + whole.length)}. Build again.`);
       }
     }
-    this.onDisk += buffer.length;
+    this.onDisk += whole.length;
   }
 }
 

@@ -27,7 +27,14 @@ export function invalidPropertyLines(input: string): string[] {
   return input
     .split("\n")
     .map((line) => line.trim())
-    .filter((line) => line !== "" && line.indexOf(":") < 1);
+    .filter((line) => line !== "" && ruleLine(line) === null);
+}
+
+/** The key and the value of a line, each without the spaces around it, or null for a line that is not a rule */
+function ruleLine(line: string): { key: string; value: string } | null {
+  const colon = line.indexOf(":");
+  const key = colon === -1 ? "" : line.slice(0, colon).trim();
+  return key === "" ? null : { key, value: line.slice(colon + 1).trim() };
 }
 
 /**
@@ -74,7 +81,8 @@ function patternOf(value: string): RegExp | null | "flags" | "invalid" {
 function brokenPatterns(input: string): { line: string; why: "flags" | "invalid" }[] {
   const broken: { line: string; why: "flags" | "invalid" }[] = [];
   for (const line of input.split("\n").map((one) => one.trim())) {
-    const pattern = line.indexOf(":") >= 1 ? patternOf(line.slice(line.indexOf(":") + 1).trim()) : null;
+    const read = ruleLine(line);
+    const pattern = read === null ? null : patternOf(read.value);
     if (pattern === "flags" || pattern === "invalid") {
       broken.push({ line, why: pattern });
     }
@@ -106,15 +114,11 @@ export function propertyProblems(input: string): string[] {
 export function parsePropertyRules(input: string): PropertyRule[] {
   const rules: PropertyRule[] = [];
   for (const line of input.split("\n")) {
-    const colon = line.indexOf(":");
-    if (colon === -1) {
+    const read = ruleLine(line);
+    if (read === null) {
       continue;
     }
-    const key = line.slice(0, colon).trim();
-    const value = line.slice(colon + 1).trim();
-    if (key === "") {
-      continue;
-    }
+    const { key, value } = read;
     const pattern = patternOf(value);
     if (pattern === null) {
       rules.push({ key, value });
@@ -128,43 +132,52 @@ export function parsePropertyRules(input: string): PropertyRule[] {
 /** A key or a plain value as it is compared: in lower case, and with its letters in one form, as a pattern has them */
 const fold = (value: unknown): string => String(value).trim().normalize("NFC").toLowerCase();
 
-/** The key and the value of a rule as they are compared, made once for a rule: a rule is asked of every note */
-const foldedRules = new WeakMap<PropertyRule, { key: string; value: string }>();
-const foldedOf = (rule: PropertyRule): { key: string; value: string } => {
-  let folded = foldedRules.get(rule);
-  if (folded === undefined) {
-    folded = { key: fold(rule.key), value: fold(rule.value) };
-    foldedRules.set(rule, folded);
-  }
-  return folded;
-};
-
 /**
- * The first rule the properties of a note meet, or null. Upper and lower case
- * are the same in keys and in values. A property that is a list meets a rule
- * when one of its items does: a regular expression is tried on each item by
- * itself, not on the list as a whole.
+ * Answers for many notes with the rules read once: the first rule the
+ * properties of a note meet, or null. Upper and lower case are the same in
+ * keys and in values. A property that is a list meets a rule when one of its
+ * items does: a regular expression is tried on each item by itself, not on
+ * the list as a whole.
  */
-export function matchingRule(properties: Record<string, unknown> | undefined, rules: readonly PropertyRule[]): PropertyRule | null {
-  if (properties === undefined || rules.length === 0) {
-    return null;
-  }
-  // Each key in lower case once, not again for every rule: this is asked of every note at every change in the dialog
-  const entries = Object.entries(properties).map(([key, value]): [string, unknown] => [fold(key), value]);
-  for (const rule of rules) {
-    const { key, value: wanted } = foldedOf(rule);
+export function propertyMatcher(rules: readonly PropertyRule[]): (properties: Record<string, unknown> | undefined) => PropertyRule | null {
+  // The key and the value of each rule as they are compared, made once: a rule is asked of every note
+  const folded = rules.map((rule) => {
     const { pattern } = rule;
-    /** True when an item meets the value of the rule: the same text, or text the regular expression finds something in */
-    const meets = (item: unknown): boolean => (pattern === undefined ? fold(item) === wanted : pattern.test(String(item).trim().normalize("NFC")));
-    for (const [folded, value] of entries) {
-      if (folded !== key) {
-        continue;
-      }
-      const items: unknown[] = Array.isArray(value) ? value : [value];
-      if (rule.value === "" || items.some(meets)) {
-        return rule;
+    const wanted = fold(rule.value);
+    return {
+      rule,
+      key: fold(rule.key),
+      /** True when an item meets the value of the rule: the same text, or text the regular expression finds something in */
+      meets: (item: unknown): boolean => (pattern === undefined ? fold(item) === wanted : pattern.test(String(item).trim().normalize("NFC"))),
+    };
+  });
+  // Each key of a note as it is compared, made once for all notes: the notes of a vault mostly have the same few keys
+  const keys = new Map<string, string>();
+  const foldKey = (key: string): string => {
+    let made = keys.get(key);
+    if (made === undefined) {
+      made = fold(key);
+      keys.set(key, made);
+    }
+    return made;
+  };
+  return (properties) => {
+    if (properties === undefined || folded.length === 0) {
+      return null;
+    }
+    const names = Object.keys(properties);
+    // The keys as they are compared, in the order of the note
+    const compared = names.map(foldKey);
+    for (const { rule, key, meets } of folded) {
+      // Two keys of a note may be the same as they are compared, as `Type` and `type`: each of them is asked
+      for (let at = compared.indexOf(key); at !== -1; at = compared.indexOf(key, at + 1)) {
+        const value = properties[names[at] ?? ""];
+        const items: unknown[] = Array.isArray(value) ? value : [value];
+        if (rule.value === "" || items.some(meets)) {
+          return rule;
+        }
       }
     }
-  }
-  return null;
+    return null;
+  };
 }

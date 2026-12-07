@@ -114,6 +114,52 @@ describe("step", () => {
     assert.ok(Math.max(...g.nodes.map((node) => node.degree)) > 50, "the graph of the test has a note with many links");
   });
 
+  it("pushes a note by every note within reach and by no other, wherever their squares are", () => {
+    // Notes without links, near enough to each other that none is pushed hard: each push then adds to what the
+    // note would do alone, and a step of all of them is the sum of the steps of each two
+    let seed = 3;
+    const random = (): number => {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      return seed / 4294967296;
+    };
+    const points = Array.from({ length: 60 }, (): [number, number] => [random() * 1400 - 700, random() * 1400 - 700]);
+    const placed = (which: number[]): Graph => {
+      const g = makeGraph(
+        which.map(String),
+        () => [],
+      );
+      which.forEach((point, at) => {
+        const node = g.nodes[at];
+        assert.ok(node !== undefined);
+        [node.x, node.y] = points[point] ?? [0, 0];
+      });
+      step(g);
+      return g;
+    };
+    const all = placed(points.map((_, at) => at));
+    let pushed = 0;
+    points.forEach((_, one) => {
+      const alone = placed([one]).nodes[0];
+      assert.ok(alone !== undefined);
+      let x = alone.x;
+      let y = alone.y;
+      points.forEach((__, other) => {
+        if (other !== one) {
+          const pair = placed([one, other]).nodes[0];
+          assert.ok(pair !== undefined);
+          x += pair.x - alone.x;
+          y += pair.y - alone.y;
+          pushed += pair.x === alone.x && pair.y === alone.y ? 0 : 1;
+        }
+      });
+      const node = all.nodes[one];
+      assert.ok(node !== undefined);
+      assert.ok(Math.abs(node.x - x) < 1e-9 && Math.abs(node.y - y) < 1e-9, `note ${String(one)} is at ${String(node.x)},${String(node.y)} and not at ${String(x)},${String(y)}`);
+    });
+    // The notes of the test lie in many squares, some near each other and some not
+    assert.ok(pushed > 200 && pushed < 60 * 59 - 200, `${String(pushed)} pushes`);
+  });
+
   it("does nothing for no notes", () => {
     const g = makeGraph([], () => []);
     assert.equal(step(g), 0);

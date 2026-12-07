@@ -3,7 +3,7 @@ import { noteLines, readNote } from "../lines.ts";
 import { mediaKind, noteAddress, titleOf } from "../site-format.ts";
 import { nameOf } from "../select/ticks.ts";
 import { mathDrawer, type MathNode } from "./math.ts";
-import { LINK_BASE, type NoteMeta, type Piece, prepareSource, type Span, TOKEN } from "./source.ts";
+import { LINK_BASE, type NoteMeta, type Piece, type Prepared, prepareSource, type Span, TOKEN } from "./source.ts";
 import { EMPTY_URL } from "./styles.ts";
 import { shownWords } from "./words.ts";
 
@@ -119,23 +119,20 @@ async function drawPart(drawing: Drawing, file: TFile, text: string, range: Span
   const key = drawing.parts === 0 ? drawing.id : `${drawing.id}-${String(drawing.parts)}`;
   drawing.parts++;
 
-  // The blocks of code are drawn each by itself, while the rest is drawn
+  // The blocks of code and the footnotes are drawn each by itself, while the rest is drawn
   const codes = Promise.all(prepared.pieces.map((piece) => (piece.kind === "code" ? drawCode(drawing, piece, file.path) : Promise.resolve(null))));
   codes.catch(() => undefined);
+  const notes = prepared.notes.length > 0 ? drawNotes(drawing, prepared, file.path, key) : Promise.resolve(null);
+  notes.catch(() => undefined);
   const host = stage.createDiv();
   try {
     await drawMarkdown(drawing, prepared.markdown, host, file.path);
     normalizeBreaks(host);
     nameHeadings(host, cache, body);
     markTasks(host, cache, body);
-    if (prepared.notes.length > 0) {
-      const references = new Map<number, number>();
-      for (const piece of prepared.pieces) {
-        if (piece.kind === "footnote" && piece.number !== null) {
-          references.set(piece.number, (references.get(piece.number) ?? 0) + 1);
-        }
-      }
-      host.appendChild(await drawNotes(drawing, prepared.notes, references, file.path, key));
+    const section = await notes;
+    if (section !== null) {
+      host.appendChild(section);
     }
     await placePieces(drawing, host, prepared.pieces, await codes, file.path, key, chain);
     return host;
@@ -301,11 +298,11 @@ function nameHeadings(host: HTMLElement, cache: CachedMetadata | null, body: Spa
  */
 function markTasks(host: HTMLElement, cache: CachedMetadata | null, body: Span): void {
   const items = Array.from(host.querySelectorAll("li"));
+  const boxes = items.map((item) => item.querySelector<HTMLInputElement>(":scope > input[type='checkbox'], :scope > p:first-child > input[type='checkbox']:first-child"));
   const listed = (cache?.listItems ?? []).filter((item) => item.position.start.offset >= body.from && item.position.end.offset <= body.to);
-  const boxOf = (item: Element): HTMLInputElement | null => item.querySelector<HTMLInputElement>(":scope > input[type='checkbox'], :scope > p:first-child > input[type='checkbox']:first-child");
-  const isSame = items.length === listed.length && items.every((item, at) => (boxOf(item) !== null) === (listed[at]?.task !== undefined));
+  const isSame = items.length === listed.length && boxes.every((box, at) => (box !== null) === (listed[at]?.task !== undefined));
   items.forEach((item, at) => {
-    const box = boxOf(item);
+    const box = boxes[at];
     const task = isSame ? listed[at]?.task : box === null ? undefined : box.checked ? "x" : " ";
     if (task === undefined || box === null) {
       return;
@@ -321,25 +318,30 @@ function markTasks(host: HTMLElement, cache: CachedMetadata | null, body: Span):
 }
 
 /**
- * Draws the footnotes of a part, after it, in the order of their numbers
- *
- * @param references how many references there are to each, by its number
+ * Draws the footnotes of a part, to go after it, in the order of their
+ * numbers. Each is drawn by itself, all at the same time: Obsidian takes a
+ * while to draw one, and each is waited on a while after that (`drawMarkdown`).
  */
-async function drawNotes(drawing: Drawing, notes: { number: number; markdown: string }[], references: ReadonlyMap<number, number>, sourcePath: string, key: string): Promise<HTMLElement> {
+async function drawNotes(drawing: Drawing, prepared: Prepared, sourcePath: string, key: string): Promise<HTMLElement> {
+  // How many references there are to each, by its number
+  const references = new Map<number, number>();
+  for (const piece of prepared.pieces) {
+    if (piece.kind === "footnote" && piece.number !== null) {
+      references.set(piece.number, (references.get(piece.number) ?? 0) + 1);
+    }
+  }
+  const drawn = prepared.notes.map((note) => drawAside(drawing, note.markdown, sourcePath));
+  for (const nodes of drawn) {
+    nodes.catch(() => undefined);
+  }
   const section = createEl("section", { cls: "footnotes" });
   section.createEl("hr");
   const list = section.createEl("ol");
-  for (const note of notes) {
+  for (const [at, note] of prepared.notes.entries()) {
     const id = `fn-${String(note.number)}-${key}`;
     const item = list.createEl("li", { attr: { id, "data-footnote-id": id } });
-    const box = drawing.context.stage.createDiv();
-    try {
-      await drawMarkdown(drawing, note.markdown, box, sourcePath);
-      normalizeBreaks(box);
-      item.append(...Array.from(box.childNodes));
-    } finally {
-      box.remove();
-    }
+    // In their order: of the footnotes that could not be drawn, the first fails the part
+    item.append(...(await drawn[at]));
     // The way back to each place it is referred to, at the end of its last paragraph
     const last = item.lastElementChild;
     for (let again = 0; again < Math.max(1, references.get(note.number) ?? 0); again++) {
@@ -347,6 +349,18 @@ async function drawNotes(drawing: Drawing, notes: { number: number; markdown: st
     }
   }
   return section;
+}
+
+/** Has Obsidian draw Markdown out of sight, by itself, and gives what it drew */
+async function drawAside(drawing: Drawing, markdown: string, sourcePath: string): Promise<ChildNode[]> {
+  const box = drawing.context.stage.createDiv();
+  try {
+    await drawMarkdown(drawing, markdown, box, sourcePath);
+    normalizeBreaks(box);
+    return Array.from(box.childNodes);
+  } finally {
+    box.remove();
+  }
 }
 
 /** Languages whose block Obsidian draws from other notes: the lines a search finds, the notes of a base */
@@ -592,7 +606,13 @@ function linkTo(piece: Extract<Piece, { kind: "link" }>, words: Element, sourceP
     return link;
   }
   link.addClass("internal-link");
-  const { path, subpath } = parseLinktext(piece.link);
+  leadTo(link, piece.link, sourcePath, context);
+  return link;
+}
+
+/** Has a link lead where `linktext` leads in the vault when that is part of the site, to a note or a file, and nowhere otherwise */
+function leadTo(link: HTMLElement, linktext: string, sourcePath: string, context: RenderContext): void {
+  const { path, subpath } = parseLinktext(linktext);
   const target = fileOf(path, sourcePath, context.app)?.path;
   const noteId = target === undefined ? undefined : context.noteIds.get(target);
   const asset = target === undefined ? undefined : context.assets.get(target);
@@ -604,7 +624,6 @@ function linkTo(piece: Extract<Piece, { kind: "link" }>, words: Element, sourceP
     // The words of the link are part of the note and stay. Where it led does not.
     link.addClass("is-unresolved");
   }
-  return link;
 }
 
 /** The heading a link ends with. A link to a block has none: it leads to the note. */
@@ -660,11 +679,13 @@ function dropBreakAfter(box: HTMLElement): void {
   }
 }
 
+/** True for a break of a line, and for a text that is only room */
+const isBlankNode = (node: ChildNode | null): node is ChildNode => node !== null && (node.nodeName === "BR" || (node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() === ""));
+
 /** The paragraph a token is all of, or null */
 function paragraphOf(node: Text): HTMLElement | null {
   const parent = node.parentElement;
-  const isBlank = (other: ChildNode): boolean => other.nodeName === "BR" || (other.nodeType === Node.TEXT_NODE && (other.textContent ?? "").trim() === "");
-  return parent?.localName === "p" && Array.from(parent.childNodes).every((other) => other === node || isBlank(other)) ? parent : null;
+  return parent?.localName === "p" && Array.from(parent.childNodes).every((other) => other === node || isBlankNode(other)) ? parent : null;
 }
 
 /**
@@ -680,7 +701,6 @@ function placeBlock(node: Text, block: HTMLElement): void {
     paragraph.replaceWith(block);
     return;
   }
-  const isBlank = (other: ChildNode | null): other is ChildNode => other !== null && (other.nodeName === "BR" || (other.nodeType === Node.TEXT_NODE && (other.textContent ?? "").trim() === ""));
   const parent = node.parentElement;
   if (parent?.localName === "p") {
     const rest = createEl("p");
@@ -691,10 +711,10 @@ function placeBlock(node: Text, block: HTMLElement): void {
       rest.appendChild(node.nextSibling);
     }
     node.remove();
-    while (isBlank(parent.lastChild)) {
+    while (isBlankNode(parent.lastChild)) {
       parent.lastChild.remove();
     }
-    while (isBlank(rest.firstChild)) {
+    while (isBlankNode(rest.firstChild)) {
       rest.firstChild.remove();
     }
     parent.after(block);
@@ -894,22 +914,13 @@ async function drawEmbed(drawing: Drawing, piece: Extract<Piece, { kind: "embed"
  */
 function tidyOthers(host: HTMLElement, sourcePath: string, context: RenderContext): void {
   for (const link of Array.from(host.querySelectorAll<HTMLElement>(`a.internal-link:not([${MADE}]), a[data-href]:not([${MADE}])`))) {
-    const { path, subpath } = parseLinktext(link.getAttribute("data-href") ?? link.getAttribute("href") ?? "");
-    const target = fileOf(path, sourcePath, context.app)?.path;
+    const linktext = link.getAttribute("data-href") ?? link.getAttribute("href") ?? "";
     for (const name of ["href", "data-href", "target", "rel", "aria-label", "title", "data-tooltip-position"]) {
       link.removeAttribute(name);
     }
     link.setAttribute(MADE, "");
     link.addClass("internal-link");
-    const noteId = target === undefined ? undefined : context.noteIds.get(target);
-    const asset = target === undefined ? undefined : context.assets.get(target);
-    if (noteId !== undefined) {
-      link.setAttribute("href", noteAddress(noteId, headingOf(subpath)));
-    } else if (asset !== undefined) {
-      link.setAttrs({ href: asset, target: "_blank" });
-    } else {
-      link.addClass("is-unresolved");
-    }
+    leadTo(link, linktext, sourcePath, context);
   }
   for (const tag of Array.from(host.querySelectorAll(`a.tag:not([${MADE}])`))) {
     tag.setAttribute("data-v2s-tag", tag.textContent ?? "");

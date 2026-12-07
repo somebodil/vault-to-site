@@ -35,12 +35,12 @@ interface SiteFiles {
  * copied a second time. Named at two paths of its own, it is at both, and
  * the notes lead to the first.
  *
- * @param notes the paths of the notes of the site
- * @param files the paths of the files the notes use
  * In a locked site no file lies at a path of its own, where everyone could
  * read it: each is a document of the data, locked, under a name made with a
  * key. The list still shows it at its path.
  *
+ * @param notes the paths of the notes of the site
+ * @param files the paths of the files the notes use
  * @param extra the files at a path of their own, in the order of their paths in the site
  * @param hash for a locked site: what makes the name of a file from its path, or from `OWN_PATH` and its path in the site
  */
