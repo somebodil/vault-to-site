@@ -11,9 +11,13 @@ import { EMPTY_URL, fileOfData, URL_IN_CSS } from "./styles.ts";
  * `app.customCss.getSnippetsFolder()`, which is not part of its API: the
  * build asks it there (COMPATIBILITY.md), and where an Obsidian does not say,
  * the site goes without its snippets and the build says so. The site takes
- * the snippets the setting names, not those that are on in Obsidian: a site
- * does not depend on the Obsidian it is built in.
+ * the snippets the setting names, or all of that folder for `*`, not those
+ * that are on in Obsidian: a site does not depend on the Obsidian it is
+ * built in.
  */
+
+/** What the setting `snippets` says for every snippet of the vault */
+export const ALL_SNIPPETS = "*";
 
 /** The names a setting gives, separated by commas: each without `.css`, once, in the order they are written */
 export function snippetNames(value: string): string[] {
@@ -54,8 +58,65 @@ export function snippetFolderOf(app: object, normalize: (path: string) => string
   }
 }
 
+/** What `chooseSnippets` reads the folder of snippets with: the adapter of the vault */
+export interface SnippetFiles {
+  stat(path: string): Promise<{ type: "file" | "folder" } | null>;
+  list(path: string): Promise<{ files: string[] }>;
+}
+
+/** The snippets that go into a site */
+export interface SnippetChoice {
+  /** Their names, in the order they go in */
+  names: string[];
+  /** Their files, from the root of the vault, in the same order */
+  paths: string[];
+  /** What the setting names that goes without, names or `*`, as Obsidian did not say where its snippets are */
+  without: string[];
+}
+
+/**
+ * The snippets a setting takes, and their files. Names are taken in the
+ * order they are written, whether there is a file of the name or not
+ * (`readSnippets` fails for one that is not). `*` takes every snippet of the
+ * folder, as Appearance lists them: each file right in it that ends with
+ * `.css` and whose name does not start with `.`, in the order of their names,
+ * and none where there is no such folder. Where Obsidian does not say where
+ * its folder is, or names do not find the folder it says, what the setting
+ * names goes without, and is in `without`.
+ *
+ * @param app the app of Obsidian, as a plugin has it (`snippetFolderOf`)
+ * @param normalize makes a path as Obsidian writes it (`normalizePath`)
+ */
+export async function chooseSnippets(app: object, files: SnippetFiles, value: string, normalize: (path: string) => string): Promise<SnippetChoice> {
+  const named = snippetNames(value);
+  const isAll = named.includes(ALL_SNIPPETS);
+  const none: SnippetChoice = { names: [], paths: [], without: [] };
+  if (named.length === 0) {
+    return none;
+  }
+  const folder = snippetFolderOf(app, normalize);
+  const isThere = folder !== null && (await files.stat(folder))?.type === "folder";
+  if (folder === null || (!isThere && !isAll)) {
+    return { ...none, without: isAll ? [ALL_SNIPPETS] : named };
+  }
+  let names = named;
+  if (isAll) {
+    // A vault that has never had a snippet has no folder of them
+    const listed = isThere ? (await files.list(folder)).files : [];
+    names = listed
+      .map((path) => path.slice(path.lastIndexOf("/") + 1))
+      .filter((file) => !file.startsWith(".") && file.endsWith(".css"))
+      .map((file) => file.slice(0, -".css".length))
+      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  }
+  return { names, paths: names.map((name) => normalize(`${folder}/${name}.css`)), without: [] };
+}
+
 /** What a build says of the snippets it went without, as the Obsidian it ran in did not say where its snippets are */
 export function snippetsWithout(names: string[]): string {
+  if (names.includes(ALL_SNIPPETS)) {
+    return `The CSS snippets of the vault (${ALL_SNIPPETS}) went without: this Obsidian does not say where it keeps snippets.`;
+  }
   const named = names.map((name) => `"${name}"`).join(", ");
   return `The CSS ${names.length === 1 ? "snippet" : "snippets"} ${named} went without: this Obsidian does not say where it keeps snippets, or that folder is not there.`;
 }

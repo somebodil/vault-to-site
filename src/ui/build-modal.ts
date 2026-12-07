@@ -2,7 +2,7 @@ import { newSalt, passwordProblem } from "../lock.ts";
 import { type App, Modal, normalizePath, Setting, type TextAreaComponent, type TextComponent } from "obsidian";
 import { planSite, readVault } from "../build/plan.ts";
 import { BuildStopped, buildSite } from "../build/site.ts";
-import { snippetFolderOf, snippetNames, snippetsWithout } from "../build/snippets.ts";
+import { ALL_SNIPPETS, chooseSnippets, snippetFolderOf, snippetNames, snippetsWithout } from "../build/snippets.ts";
 import { signatureOf, type Choice, type VaultFile } from "../select/choose.ts";
 import { parseExcludeRules } from "../select/exclude.ts";
 import { propertyProblems } from "../select/properties.ts";
@@ -191,12 +191,12 @@ export class BuildModal extends Modal {
     new Setting(contentEl)
       .setName("CSS snippets")
       .setDesc(
-        `Names of CSS snippets of this vault, separated by commas, as Appearance lists them. Each is read from the folder where Obsidian keeps them${snippetFolder === null ? "" : `, ${snippetFolder}`}, and goes into the site after its style sheet, and a note keeps the classes its cssclasses give it. Empty for none: the site does not take the snippets that are on in Obsidian.`,
+        `Names of CSS snippets of this vault, separated by commas, as Appearance lists them, or ${ALL_SNIPPETS} for all of them. Each is read from the folder where Obsidian keeps them${snippetFolder === null ? "" : `, ${snippetFolder}`}, and goes into the site after its style sheet, and a note keeps the classes its cssclasses give it. Empty for none: the site does not take the snippets that are on in Obsidian.`,
       )
       .addText((text) => {
         // Not a rule: what goes into the site does not change with it, so the vault is not worked through again
         text
-          .setPlaceholder("wide-tables, fixed-cols")
+          .setPlaceholder("wide-tables, fixed-cols, or *")
           .setValue(this.settings.snippets)
           .onChange((value) => {
             this.change((settings) => {
@@ -304,17 +304,16 @@ export class BuildModal extends Modal {
     }
     const place =
       `${this.settings.format === "zip" ? "the archive" : "the folder"} "${placeOf(this.settings, normalizePath)}"`;
-    const snippetFolder = snippetFolderOf(this.app, normalizePath);
-    const snippets = snippetNames(this.settings.snippets).map((name) => (snippetFolder === null ? name : normalizePath(`${snippetFolder}/${name}.css`)));
-    const parts = [count(choice.notes.length, "note"), count(choice.files.length + choice.extra.length, "other file")];
-    if (snippets.length > 0) {
-      parts.push(count(snippets.length, "CSS snippet"));
-    }
-
-    contentEl.createEl("p", {
-      cls: "vault-to-site-lead",
-      text: `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1] ?? ""} will be written to ${place}. Nothing else of the vault goes into the site.`,
-    });
+    const lead = contentEl.createEl("p", { cls: "vault-to-site-lead" });
+    /** Says what will be written: the snippets are counted once the folder of them is read */
+    const sayLead = (snippets: number): void => {
+      const parts = [count(choice.notes.length, "note"), count(choice.files.length + choice.extra.length, "other file")];
+      if (snippets > 0) {
+        parts.push(count(snippets, "CSS snippet"));
+      }
+      lead.setText(`${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1] ?? ""} will be written to ${place}. Nothing else of the vault goes into the site.`);
+    };
+    sayLead(0);
 
     // Said again here, right above the list it is about
     const gone = this.goneLeftOut();
@@ -322,8 +321,8 @@ export class BuildModal extends Modal {
       contentEl.createEl("p", { cls: "vault-to-site-warning", text: goneWarning(gone) });
     }
 
-    const list = (title: string, lines: string[], isOpen: boolean, note?: string): void => {
-      const details = contentEl.createEl("details", { cls: "vault-to-site-details" });
+    const list = (title: string, lines: string[], isOpen: boolean, note?: string, parent: HTMLElement = contentEl): void => {
+      const details = parent.createEl("details", { cls: "vault-to-site-details" });
       details.open = isOpen;
       details.createEl("summary", { text: `${title} (${String(lines.length)})` });
       if (note !== undefined) {
@@ -345,14 +344,28 @@ export class BuildModal extends Modal {
         "Named one by one under Put a file at a path of its own. They go in whatever the ticks and the rules say.",
       );
     }
-    if (snippets.length > 0) {
-      list(
-        "CSS snippets",
-        snippets,
-        true,
-        snippetFolder === null
-          ? "Named under CSS snippets. This Obsidian does not say where it keeps snippets: the site goes without them, and the build says so."
-          : "Named under CSS snippets. A snippet that is not there makes the build fail.",
+    if (snippetNames(this.settings.snippets).length > 0) {
+      // In its place in the order, filled once the folder of snippets is read: for *, what is in it is what goes in
+      const snippetsAt = contentEl.createDiv();
+      const isAll = snippetNames(this.settings.snippets).includes(ALL_SNIPPETS);
+      chooseSnippets(this.app, this.app.vault.adapter, this.settings.snippets, normalizePath).then(
+        (picked) => {
+          if (picked.without.length > 0) {
+            list("CSS snippets", picked.without, true, "This Obsidian does not say where it keeps snippets, or that folder is not there: the site goes without them, and the build says so.", snippetsAt);
+            return;
+          }
+          sayLead(picked.paths.length);
+          list(
+            "CSS snippets",
+            picked.paths,
+            true,
+            isAll ? "Every snippet in the folder where Obsidian keeps them, as CSS snippets says *." : "Named under CSS snippets. A snippet that is not there makes the build fail.",
+            snippetsAt,
+          );
+        },
+        (error: unknown) => {
+          list("CSS snippets", [], true, `The folder of snippets could not be read: ${error instanceof Error ? error.message : String(error)}`, snippetsAt);
+        },
       );
     }
     if (choice.byProperty.length > 0) {

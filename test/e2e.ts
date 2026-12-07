@@ -131,8 +131,13 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
       await writeFile(join(vault, path), text);
     }
     await writeFile(join(vault, "picture.svg"), PICTURE);
-    await mkdir(join(vault, ".obsidian", "snippets"), { recursive: true });
+    // Two snippets, and files of the folder that Appearance does not list as snippets
+    await mkdir(join(vault, ".obsidian", "snippets", "sub"), { recursive: true });
     await writeFile(join(vault, ".obsidian", "snippets", "v2s-probe.css"), SNIPPET);
+    await writeFile(join(vault, ".obsidian", "snippets", "a-first.css"), ".v2s-first { color: teal; }\n");
+    for (const other of [".hidden.css", "notes.txt", "sub/inner.css"]) {
+      await writeFile(join(vault, ".obsidian", "snippets", other), ".v2s-not-a-snippet { color: red; }\n");
+    }
     for (const [at, text] of cases.entries()) {
       await writeFile(join(vault, "Cases", `Case ${String(at).padStart(2, "0")}.md`), text);
     }
@@ -143,7 +148,7 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
       JSON.stringify({ id: "v2s-probe", name: "v2s probe", version: "1.0.0", minAppVersion: "1.12.3", description: "For the tests of vault-to-site.", author: "vault-to-site", isDesktopOnly: false }),
     );
     const settings = join(work, "settings.json");
-    await writeFile(settings, JSON.stringify({ ticks: { on: [""] }, format: "folder", folder: "_site", snippets: "v2s-probe" }));
+    await writeFile(settings, JSON.stringify({ ticks: { on: [""] }, format: "folder", folder: "_site", snippets: "*" }));
     const args = join(work, "args.json");
     await writeFile(args, JSON.stringify({ cases }));
     // The probe first, so that its blocks are there when the site is built
@@ -190,11 +195,13 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
     assert.equal(pageOf.size, Object.keys(NOTES).length + cases.length);
   });
 
-  it("takes a CSS snippet from the folder where Obsidian says it keeps snippets", () => {
+  it("takes for * every snippet of the folder where Obsidian says it keeps them, in the order of their names", () => {
     const said = String(result.calls[1]?.result);
     assert.doesNotMatch(said, /went without/, said);
-    assert.ok(snippets.includes("/* v2s-probe */"), snippets);
+    assert.ok(snippets.includes("/* a-first */"), snippets);
+    assert.ok(snippets.indexOf("/* a-first */") < snippets.indexOf("/* v2s-probe */"), snippets);
     assert.match(snippets, /\.v2s-probe-snippet\s*\{\s*color:\s*rebeccapurple;?\s*\}/);
+    assert.doesNotMatch(snippets, /v2s-not-a-snippet/, "a file that Appearance does not list as a snippet");
   });
 
   it("finds the blocks of code and the formulas where Obsidian finds them", () => {

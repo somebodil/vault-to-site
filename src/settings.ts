@@ -31,9 +31,10 @@ export interface Settings {
    */
   extra: string;
   /**
-   * Names of CSS snippets of the vault, separated by commas, as `wide-tables`
-   * (snippets.ts): each is read from the folder where Obsidian says it keeps
-   * snippets, and the site puts it after its own style sheet. Empty for none.
+   * Names of CSS snippets of the vault, separated by commas, as `wide-tables`,
+   * or `*` for all of them (snippets.ts): each is read from the folder where
+   * Obsidian says it keeps snippets, and the site puts it after its own style
+   * sheet. Empty for none.
    * The site does not take the snippets that are on in Obsidian: a site does
    * not depend on the Obsidian it is built in.
    */

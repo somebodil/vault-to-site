@@ -1,10 +1,57 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { noteClasses, snippetFolderOf, snippetNames, snippetSheet, snippetsWithout } from "./snippets.ts";
+import { chooseSnippets, noteClasses, type SnippetFiles, snippetFolderOf, snippetNames, snippetSheet, snippetsWithout } from "./snippets.ts";
 import { EMPTY_URL } from "./styles.ts";
 
 /** As `normalizePath` of Obsidian makes a path: no slash at its ends, and one between its parts */
 const normalize = (path: string): string => path.replace(/\/+/g, "/").replace(/^\/|\/$/g, "");
+
+/** An app whose Obsidian says it keeps snippets in `.obsidian/snippets` */
+const APP = { customCss: { getSnippetsFolder: () => ".obsidian/snippets" } };
+
+/** A vault of these files, from its root, with the folders they are in */
+function vaultOf(paths: string[]): SnippetFiles {
+  const folders = new Set(paths.flatMap((path) => path.split("/").slice(0, -1).map((_, at, parts) => parts.slice(0, at + 1).join("/"))));
+  return {
+    stat: (path) => Promise.resolve(paths.includes(path) ? { type: "file" } : folders.has(path) ? { type: "folder" } : null),
+    list: (folder) => Promise.resolve({ files: paths.filter((path) => path.startsWith(`${folder}/`) && !path.slice(folder.length + 1).includes("/")) }),
+  };
+}
+
+describe("chooseSnippets", () => {
+  const vault = vaultOf([".obsidian/snippets/wide.css", ".obsidian/snippets/a-first.css", ".obsidian/snippets/.hidden.css", ".obsidian/snippets/notes.txt", ".obsidian/snippets/sub/inner.css"]);
+
+  it("takes none where the setting names none", async () => {
+    assert.deepEqual(await chooseSnippets(APP, vault, " , ", normalize), { names: [], paths: [], without: [] });
+  });
+
+  it("takes the names as they are written, from the folder Obsidian says, whether they are there or not", async () => {
+    assert.deepEqual(await chooseSnippets(APP, vault, "wide, gone.css", normalize), {
+      names: ["wide", "gone"],
+      paths: [".obsidian/snippets/wide.css", ".obsidian/snippets/gone.css"],
+      without: [],
+    });
+  });
+
+  it("takes for * every snippet of the folder as Appearance lists them, in the order of their names", async () => {
+    assert.deepEqual(await chooseSnippets(APP, vault, "*", normalize), {
+      names: ["a-first", "wide"],
+      paths: [".obsidian/snippets/a-first.css", ".obsidian/snippets/wide.css"],
+      without: [],
+    });
+    assert.deepEqual((await chooseSnippets(APP, vault, "wide, *", normalize)).names, ["a-first", "wide"]);
+  });
+
+  it("takes for * none where the vault has no folder of snippets", async () => {
+    assert.deepEqual(await chooseSnippets(APP, vaultOf(["Note.md"]), "*", normalize), { names: [], paths: [], without: [] });
+  });
+
+  it("goes without what is named where Obsidian does not say where its snippets are, or names find no folder", async () => {
+    assert.deepEqual(await chooseSnippets({}, vault, "wide", normalize), { names: [], paths: [], without: ["wide"] });
+    assert.deepEqual(await chooseSnippets({}, vault, "*", normalize), { names: [], paths: [], without: ["*"] });
+    assert.deepEqual(await chooseSnippets(APP, vaultOf(["Note.md"]), "wide", normalize), { names: [], paths: [], without: ["wide"] });
+  });
+});
 
 describe("snippetNames", () => {
   it("reads names separated by commas, with or without .css, each once", () => {
@@ -52,6 +99,7 @@ describe("snippetsWithout", () => {
   it("names the snippets that went without", () => {
     assert.equal(snippetsWithout(["a", "b"]), 'The CSS snippets "a", "b" went without: this Obsidian does not say where it keeps snippets, or that folder is not there.');
     assert.match(snippetsWithout(["a"]), /^The CSS snippet "a" went without/);
+    assert.equal(snippetsWithout(["*"]), "The CSS snippets of the vault (*) went without: this Obsidian does not say where it keeps snippets.");
   });
 });
 
