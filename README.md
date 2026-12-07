@@ -72,6 +72,10 @@ If you sync the vault, keep it out of the sync: with git, add `vault-to-site.zip
 
 A build that nobody looks over, as on a build server after a push, has nobody to look at a dialog. The command **Build a site with the saved settings** opens none: it builds the site at once with what the plugin has saved in the vault, in `.obsidian/plugins/vault-to-site/data.json`, and says in a notice what goes in, how far it is and what came of it. Anything that can run a command of Obsidian can run it, and can put the settings of the build in that file before.
 
+**A program that runs Obsidian** calls `window.vaultToSite.buildSaved()` in the page of Obsidian in place of the command, as with `obsidian eval` of the command line of Obsidian. It builds as the command does, and gives back a promise of what came of it: kept with the words of the notice when the site is built, broken with why when it is not. The function is there while the plugin is on, and only then.
+
+**A build waits until Obsidian has read the notes.** Right after Obsidian starts, it has not read every note yet, and a note that is not read has no properties that are known: it would stay out. So the command and the function wait for that first, at most ten minutes.
+
 Without that file, as in a fresh copy of a repository that does not hold it, the build goes by the settings the plugin begins with, which still leave out `type: private` and `publish: false`. Where nothing is ticked, the whole vault goes in, and where no place is named, the site is an archive `vault-to-site.zip` in the vault. It is better to say what goes in by a property that every note of the site must have. Then a new note does not go in only because it is there:
 
 ```json
@@ -201,6 +205,8 @@ The site loads a note, and the text to search in, through a frame that is not se
 **The site has a look of its own,** written for it in `app/viewer.css`: light and dark, as the device of the reader is set. A build copies no style sheet of Obsidian, of a theme, of a snippet or of another plugin, and no font: a theme or a snippet changes Obsidian, not the site. Obsidian draws the notes, as HTML, and the class names of its reading view stay on what it drew; the script of the site uses them, and the sheet of the site gives them their look.
 
 **Every note is drawn 1100 pixels wide,** the width of a window on a computer, in every build: with the dialog or without it, on a computer or a phone, whatever the size of the window of Obsidian, and with no screen. What is drawn to fit the width of a note, as a diagram is, so comes out the same wherever the site is built. Before 0.2.12, a build from the dialog drew the notes as wide as Obsidian showed a note then.
+
+**A site is in English,** its page and its `README.txt`, whatever language Obsidian is set to: a site does not depend on the Obsidian it is built in. Before 0.2.13, both followed the language of Obsidian, and `README.txt` was in Korean when Obsidian was.
 
 **What a site holds that is not of this plugin** is listed, with the whole text of each license, in `app/LICENSES.txt`:
 

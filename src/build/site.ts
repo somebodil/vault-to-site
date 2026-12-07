@@ -304,7 +304,7 @@ async function build(
       await output.text(".nojekyll", "");
       // For the one who gets the site without having built it
       // A locked site does not say the name of the vault
-      await output.text("README.txt", siteReadme(sealed === null ? app.vault.getName() : "", doc.documentElement.lang, sealed !== null));
+      await output.text("README.txt", siteReadme(sealed === null ? app.vault.getName() : "", sealed !== null));
 
       await severalAtATime(choice.notes.length, AT_A_TIME, async (at) => {
         check();
@@ -390,7 +390,7 @@ async function build(
     await output.text("app/viewer.js", VIEWER_JS);
     await output.text("app/frame.js", FRAME_JS);
     // The page itself comes last: a folder without it is not taken for a site
-    await output.text("index.html", indexHtml(sealed === null ? index.name : null, doc.documentElement.lang));
+    await output.text("index.html", indexHtml(sealed === null ? index.name : null));
     check();
     progress(total, total, "Writing");
     // Only now does the site take its place: until then there is
@@ -467,15 +467,17 @@ function viewClasses(app: App): string {
 }
 
 /**
+ * The page the site opens with. Its language is English, as the site is,
+ * whatever language Obsidian is set to: a site does not depend on the
+ * Obsidian it was built in.
+ *
  * @param name the name of the vault, or null for a locked site: its page says nothing of the vault, and has the style sheet of the formulas only once it is opened
- * @param language the language Obsidian is set to: the browser chooses fonts and breaks words by it, as Obsidian does
  */
-function indexHtml(name: string | null, language: string): string {
+function indexHtml(name: string | null): string {
   const title = (name ?? "Locked").replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const sheet = name === null ? "" : `<link rel="stylesheet" href="${MATH_STYLES}">\n`;
-  const lang = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(language) ? language : "en";
   return `<!doctype html>
-<html lang="${lang}">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

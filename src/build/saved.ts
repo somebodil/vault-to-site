@@ -3,6 +3,7 @@ import { newSalt } from "../lock.ts";
 import { signatureOf } from "../select/choose.ts";
 import { givenProblems, givenTicks, readSettings, type Settings } from "../settings.ts";
 import { planSite } from "./plan.ts";
+import { whenReady } from "./ready.ts";
 import { buildSite } from "./site.ts";
 
 /**
@@ -10,7 +11,8 @@ import { buildSite } from "./site.ts";
  * a build that nobody looks over, as one on a server after every push. What
  * goes in, how far the build is and what came of it are said in a notice.
  * What is wrong is said there too, and thrown: whatever started the command
- * sees it fail.
+ * sees it fail. It waits first until Obsidian has read the notes, as when it
+ * is run right after Obsidian starts.
  *
  * The dialog is where a person looks over the list of what goes in. Here
  * the settings say it, and should say it by a mark on each note (`only`, as
@@ -20,13 +22,16 @@ import { buildSite } from "./site.ts";
  * @param saved what `data.json` holds, as it was read: a setting with a mistake in it makes the build fail, and is not passed over
  * @param keepSalt saves a salt this build made for the lock, as the dialog does
  * @param stop held by the plugin, which sets it when it is turned off: there is no dialog to stop the build from
+ * @returns what came of the build, as the notice says it
  */
-export async function buildSaved(app: App, saved: unknown, version: string, keepSalt: (salt: string) => Promise<void>, stop: { now: boolean }): Promise<void> {
+export async function buildSaved(app: App, saved: () => Promise<unknown>, version: string, keepSalt: (salt: string) => Promise<void>, stop: { now: boolean }): Promise<string> {
   const notice = new Notice("Building the site", 0);
   try {
-    const said = await build(app, saved, version, keepSalt, stop, (message) => notice.setMessage(message));
-    notice.setMessage(said.join("\n"));
+    await whenReady(app);
+    const said = (await build(app, await saved(), version, keepSalt, stop, (message) => notice.setMessage(message))).join("\n");
+    notice.setMessage(said);
     window.setTimeout(() => notice.hide(), 10_000);
+    return said;
   } catch (error) {
     notice.setMessage(`The site was not built.\n${error instanceof Error ? error.message : String(error)}`);
     window.setTimeout(() => notice.hide(), 20_000);

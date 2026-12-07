@@ -6,6 +6,22 @@ import { BuildModal } from "./ui/build-modal.ts";
 
 const ICON = "book-open-check";
 
+/**
+ * What a program that runs Obsidian, as owpr, calls to build a site: one
+ * function, which is there while the plugin is on. A person uses the
+ * commands, which do the same.
+ */
+export interface Runner {
+  /** Builds the site with the saved settings, as the command does. Resolves with what came of it, and rejects with why it failed. */
+  buildSaved: () => Promise<string>;
+}
+
+declare global {
+  interface Window {
+    vaultToSite?: Runner;
+  }
+}
+
 export default class VaultToSitePlugin extends Plugin {
   private readonly config: Settings = { ...DEFAULT_SETTINGS };
   /** The dialog that is open, or was open last */
@@ -31,6 +47,8 @@ export default class VaultToSitePlugin extends Plugin {
     // With nobody to look at a dialog, as on a server after every push: the site is built at once, with the saved settings
     this.addCommand({ id: "build-saved", name: "Build a site with the saved settings", icon: ICON, callback: () => void this.buildSaved() });
     this.addRibbonIcon(ICON, "Build a site", open);
+    // For a program that runs Obsidian: it calls this and waits for what it gives back
+    window.vaultToSite = { buildSaved: () => this.buildSaved() };
 
     // What is ticked is kept by path. A folder or file that gets another name is followed.
     this.registerEvent(
@@ -70,6 +88,7 @@ export default class VaultToSitePlugin extends Plugin {
    * (the mark of a build is kept on the window, see `buildSite`).
    */
   override onunload(): void {
+    delete window.vaultToSite;
     this.dialog?.close();
     this.dialog = null;
     this.stop.now = true;
@@ -80,10 +99,9 @@ export default class VaultToSitePlugin extends Plugin {
     await this.readData();
   }
 
-  /** Reads the settings as they are saved now, so that what was written there for this build is what it goes by */
-  private async buildSaved(): Promise<void> {
-    const saved: unknown = await this.loadData();
-    await buildSaved(this.app, saved ?? {}, this.manifest.version, async (salt) => {
+  /** Reads the settings as they are saved when the build starts, so that what was written there for this build is what it goes by */
+  private async buildSaved(): Promise<string> {
+    return buildSaved(this.app, async () => ((await this.loadData()) as unknown) ?? {}, this.manifest.version, async (salt) => {
       this.config.salt = salt;
       await this.saveData(this.config);
     }, this.stop);
