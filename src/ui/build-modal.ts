@@ -1,5 +1,5 @@
 import { newSalt, passwordProblem } from "../lock.ts";
-import { type App, Modal, normalizePath, Platform, Setting, type TextAreaComponent, type TextComponent } from "obsidian";
+import { type App, Modal, normalizePath, Setting, type TextAreaComponent, type TextComponent } from "obsidian";
 import { planSite, readVault } from "../build/plan.ts";
 import { BuildStopped, buildSite } from "../build/site.ts";
 import { signatureOf, type Choice, type VaultFile } from "../select/choose.ts";
@@ -492,7 +492,7 @@ export class BuildModal extends Modal {
       }),
     );
 
-    const done = (title: string, lines: string[], archive?: string): void => {
+    const done = (title: string, lines: string[]): void => {
       this.building = false;
       this.setTitle(title);
       bar.remove();
@@ -502,15 +502,6 @@ export class BuildModal extends Modal {
         label.createEl("p", { text: line });
       }
       buttons.clear();
-      // Not part of the public API, so it is used only where it is there. On a phone it opens the sheet to share the file.
-      const opener = (this.app as unknown as { openWithDefaultApp?: (path: string) => unknown }).openWithDefaultApp;
-      if (archive !== undefined && typeof opener === "function") {
-        buttons.addButton((button) =>
-          button.setButtonText(Platform.isMobile ? "Share or open" : "Open the archive").onClick(() => {
-            opener.call(this.app, archive);
-          }),
-        );
-      }
       buttons
         .addButton((button) => button.setButtonText("Back").onClick(() => this.showChoose()))
         .addButton((button) =>
@@ -554,7 +545,7 @@ export class BuildModal extends Modal {
           ...result.mentions.map((x) => `${x.path}  in  ${x.shownIn.join(", ")}`),
         );
       }
-      done("The site is built", lines, this.settings.format === "zip" ? result.place : undefined);
+      done("The site is built", lines);
     } catch (error) {
       if (error instanceof BuildStopped) {
         done("The build was stopped", ["No site was finished. Build again to have one."]);

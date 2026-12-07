@@ -37,7 +37,7 @@ The files of a release are built by GitHub from the commit of its tag, and carry
 1. Run the command **vault-to-site: Build a site**, or tap its icon in the ribbon.
 2. Tick what goes into the site, and choose **Look over**.
 3. Read the list, and choose **Build**.
-4. The site is the archive `vault-to-site.zip` in your vault. Unpack it and open `index.html` with a browser. On a phone, **Share or open** hands the archive to another app. The archive holds a `README.txt` for the one who gets it: how to open the site, and how to put it on the web. For the web, see also [Putting the site on GitHub Pages](#putting-the-site-on-github-pages).
+4. The site is the archive `vault-to-site.zip` in your vault. Unpack it and open `index.html` with a browser. On a phone, open or share the archive from the app that shows the files of the phone. The archive holds a `README.txt` for the one who gets it: how to open the site, and how to put it on the web. For the web, see also [Putting the site on GitHub Pages](#putting-the-site-on-github-pages).
 
 ## The archive, or a folder
 
@@ -207,6 +207,8 @@ The site loads a note, and the text to search in, through a frame that is not se
 **Every note is drawn 1100 pixels wide,** the width of a window on a computer, in every build: with the dialog or without it, on a computer or a phone, whatever the size of the window of Obsidian, and with no screen. What is drawn to fit the width of a note, as a diagram is, so comes out the same wherever the site is built. Before 0.2.12, a build from the dialog drew the notes as wide as Obsidian showed a note then.
 
 **A site is in English,** its page and its `README.txt`, whatever language Obsidian is set to: a site does not depend on the Obsidian it is built in. Before 0.2.13, both followed the language of Obsidian, and `README.txt` was in Korean when Obsidian was.
+
+**The settings of the site are its own,** whatever Obsidian is set to: headings and lists fold, the lines along a list are shown, and so are the properties. A property shows the sign of its kind as its name and its value tell it: `tags` and `aliases` by their names, a list, a yes or no, a number, a date, a date with a time, and text. Before 0.2.14, the site followed what was set under Editor in Obsidian, and the kind a vault had set for a property.
 
 **What a site holds that is not of this plugin** is listed, with the whole text of each license, in `app/LICENSES.txt`:
 

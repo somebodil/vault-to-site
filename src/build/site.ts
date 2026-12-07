@@ -22,6 +22,7 @@ import { mentionFinder, type Mention } from "./mentions.ts";
 import { FolderOutput, isSiteArchive, MARKER, markerText, type SiteOutput, ZipOutput } from "./output.ts";
 import { planSite } from "./plan.ts";
 import { siteReadme } from "./readme.ts";
+import { iconOfKind, kindOfProperty } from "./kinds.ts";
 import { headingOf, renderNote, resourceMap, type RenderContext } from "./render.ts";
 import { captureMath } from "./styles.ts";
 import { shownValue, shownWords, soleLink } from "./words.ts";
@@ -201,7 +202,7 @@ async function build(
   // Made here, and put on the page only right before the work that takes it away again on every way out
   const stage = createDiv({ cls: "vault-to-site-stage" });
   stage.setCssProps({ "--vault-to-site-stage-width": `${String(NOTE_WIDTH)}px` });
-  const viewClass = viewClasses(app);
+  const viewClass = VIEW_CLASSES;
   const context: RenderContext = { app, noteIds, assets, resourceToPath: resourceMap(app), stage, viewClass, made: new Set(assets.values()) };
   const failed: BuildResult["failed"] = [];
   const unfinished: string[] = [];
@@ -232,7 +233,7 @@ async function build(
   /** The kinds of property the notes of the site have: each has its sign beside the name of the property */
   const kinds = new Set<string>();
   const propertyOf = (key: string, value: PropertyValue, source: string): PropertyEntry => {
-    const kind = kindOfProperty(app, key, value);
+    const kind = kindOfProperty(key, value);
     kinds.add(kind);
     // A value that is a link to a note of the site leads there, as it does in Obsidian
     const to = (Array.isArray(value) ? value : [value]).map((item) => {
@@ -364,7 +365,7 @@ async function build(
       }
     }
     for (const kind of kinds) {
-      const icon = getIcon(iconOfKind(app, kind));
+      const icon = getIcon(iconOfKind(kind));
       if (icon !== null) {
         icons[`property-${kind}`] = icon.outerHTML;
       }
@@ -415,56 +416,17 @@ async function build(
   }
 }
 
-/** What Obsidian keeps of the kinds of the properties. Not a part of what it promises to plugins, so each piece is asked for with care. */
-interface PropertyKinds {
-  getPropertyInfo?: (key: string) => { widget?: unknown } | undefined;
-  registeredTypeWidgets?: Record<string, { icon?: unknown } | undefined>;
-}
-
-const KIND_ICONS: Record<string, string> = {
-  text: "lucide-text",
-  multitext: "lucide-list",
-  number: "lucide-binary",
-  checkbox: "lucide-check-square",
-  date: "lucide-calendar",
-  datetime: "lucide-clock",
-  tags: "lucide-tags",
-  aliases: "lucide-forward",
-};
-
-/** The kind Obsidian shows a property as: the one set for its name in the vault, else by what the value is */
-function kindOfProperty(app: App, key: string, value: PropertyValue): string {
-  const widget = (app as unknown as { metadataTypeManager?: PropertyKinds }).metadataTypeManager?.getPropertyInfo?.(key.toLowerCase())?.widget;
-  if (typeof widget === "string" && widget !== "") {
-    return widget;
-  }
-  return Array.isArray(value) ? "multitext" : typeof value === "boolean" ? "checkbox" : typeof value === "number" ? "number" : "text";
-}
-
-function iconOfKind(app: App, kind: string): string {
-  const icon = (app as unknown as { metadataTypeManager?: PropertyKinds }).metadataTypeManager?.registeredTypeWidgets?.[kind]?.icon;
-  return typeof icon === "string" && icon !== "" ? icon : (KIND_ICONS[kind] ?? "lucide-text");
-}
 
 /**
- * The classes the reading view of Obsidian has by what is set under Editor in
- * its settings. The site gives them to its own view, so that a note folds
- * there as it does in Obsidian. How wide a note is, the reader of the site
+ * The classes of the view of a note in the site: headings and lists fold, the
+ * lines that guide the eye along a list are shown, and so are the properties,
+ * as in an Obsidian that is set as it comes. They are the site's own and not
+ * read from the settings of the Obsidian that builds it: a site does not
+ * depend on where it was built. How wide a note is, the reader of the site
  * sets: a note is drawn at the whole width, and the site limits it to a line
  * of readable length only when the reader asks for it.
  */
-function viewClasses(app: App): string {
-  const config = (key: string): unknown => (app.vault as unknown as { getConfig?: (key: string) => unknown }).getConfig?.(key);
-  // Each of these is on until it is turned off
-  const classes = [
-    config("foldHeading") !== false ? "allow-fold-headings" : "",
-    config("foldIndent") !== false ? "allow-fold-lists" : "",
-    config("showIndentGuide") !== false ? "show-indentation-guide" : "",
-    config("propertiesInDocument") !== "hidden" ? "show-properties" : "",
-    config("rightToLeft") === true ? "rtl" : "",
-  ];
-  return classes.filter((name) => name !== "").join(" ");
-}
+const VIEW_CLASSES = "allow-fold-headings allow-fold-lists show-indentation-guide show-properties";
 
 /**
  * The page the site opens with. Its language is English, as the site is,
