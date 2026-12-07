@@ -2,6 +2,7 @@ import { newSalt, passwordProblem } from "../lock.ts";
 import { type App, Modal, normalizePath, Setting, type TextAreaComponent, type TextComponent } from "obsidian";
 import { planSite, readVault } from "../build/plan.ts";
 import { BuildStopped, buildSite } from "../build/site.ts";
+import { snippetNames, snippetPath } from "../build/snippets.ts";
 import { signatureOf, type Choice, type VaultFile } from "../select/choose.ts";
 import { parseExcludeRules } from "../select/exclude.ts";
 import { propertyProblems } from "../select/properties.ts";
@@ -223,7 +224,7 @@ export class BuildModal extends Modal {
     };
 
     /** An input of a rule: what is typed is kept, and an input that does not work is marked, until it is corrected */
-    const ruleInput = (input: TextComponent | TextAreaComponent, key: "exclude" | "properties" | "include" | "only" | "extra", isBroken?: (value: string) => boolean): void => {
+    const ruleInput = (input: TextComponent | TextAreaComponent, key: "exclude" | "properties" | "include" | "only" | "extra" | "snippets", isBroken?: (value: string) => boolean): void => {
       input.setValue(this.settings[key]);
       const mark = (): void => {
         if (isBroken !== undefined) {
@@ -284,6 +285,16 @@ export class BuildModal extends Modal {
       .addTextArea((area) => {
         area.inputEl.rows = 2;
         ruleInput(area, "extra");
+      });
+
+    new Setting(contentEl)
+      .setName("CSS snippets")
+      .setDesc(
+        `Names of CSS snippets of this vault, separated by commas, as Appearance lists them. Each is read from ${this.app.vault.configDir}/snippets and goes into the site after its style sheet, and a note keeps the classes its cssclasses give it. Empty for none: the site does not take the snippets that are on in Obsidian.`,
+      )
+      .addText((text) => {
+        text.setPlaceholder("wide-tables, fixed-cols");
+        ruleInput(text, "snippets");
       });
 
     const place = new Setting(contentEl);
@@ -385,10 +396,15 @@ export class BuildModal extends Modal {
     }
     const place =
       `${this.settings.format === "zip" ? "the archive" : "the folder"} "${placeOf(this.settings, normalizePath)}"`;
+    const snippets = snippetNames(this.settings.snippets).map((name) => normalizePath(snippetPath(this.app.vault.configDir, name)));
+    const parts = [count(choice.notes.length, "note"), count(choice.files.length + choice.extra.length, "other file")];
+    if (snippets.length > 0) {
+      parts.push(count(snippets.length, "CSS snippet"));
+    }
 
     contentEl.createEl("p", {
       cls: "vault-to-site-lead",
-      text: `${count(choice.notes.length, "note")} and ${count(choice.files.length + choice.extra.length, "other file")} will be written to ${place}. Nothing else of the vault goes into the site.`,
+      text: `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1] ?? ""} will be written to ${place}. Nothing else of the vault goes into the site.`,
     });
 
     // Said again here, right above the list it is about
@@ -419,6 +435,9 @@ export class BuildModal extends Modal {
         true,
         "Named one by one under Put a file at a path of its own. They go in whatever the ticks and the rules say.",
       );
+    }
+    if (snippets.length > 0) {
+      list("CSS snippets", snippets, true, "Named under CSS snippets. A snippet that is not there makes the build fail.");
     }
     if (choice.byProperty.length > 0) {
       list(

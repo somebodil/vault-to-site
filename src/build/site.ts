@@ -6,6 +6,7 @@ import {
   dataDocument,
   ICON_NAMES,
   LOCKED_INDEX,
+  LOCKED_SNIPPETS,
   LOCKED_STYLES,
   type LockedSite,
   MATH_STYLES,
@@ -15,6 +16,7 @@ import {
   type PropertyEntry,
   type PropertyValue,
   type SearchPart,
+  SNIPPET_STYLES,
   type SiteIndex,
 } from "../site-format.ts";
 import { layOutFiles, OWN_PATH } from "./files.ts";
@@ -24,6 +26,7 @@ import { planSite } from "./plan.ts";
 import { siteReadme } from "./readme.ts";
 import { iconOfKind, kindOfProperty } from "./kinds.ts";
 import { headingOf, renderNote, resourceMap, type RenderContext } from "./render.ts";
+import { noteClasses, snippetNames, snippetPath, type SnippetSheet, snippetSheet } from "./snippets.ts";
 import { captureMath } from "./styles.ts";
 import { shownValue, shownWords, soleLink } from "./words.ts";
 import { severalAtATime } from "./workers.ts";
@@ -170,6 +173,8 @@ async function build(
     keyed = (path) => names.get(path) ?? "";
   }
   const sealed = locks;
+  // Read before anything is written: a snippet that is named and not there is no look to leave out in silence
+  const snippets = await readSnippets(app, settings.snippets, sealed === null);
   const layout = layOutFiles(choice.notes, choice.files, choice.extra, keyed);
   const idOf = (path: string): string => layout.ids.get(path) ?? "";
 
@@ -263,6 +268,10 @@ async function build(
         .map(([key, value]) => propertyOf(key, value as PropertyValue, path)),
       h: (cache?.headings ?? []).map((heading) => [heading.level, shownWords(heading.heading)]),
     };
+    const classes = noteClasses(cache?.frontmatter?.cssclasses);
+    if (classes.length > 0) {
+      page.c = classes;
+    }
     let words = "";
     let lineCount = 0;
     try {
@@ -322,15 +331,28 @@ async function build(
       // only one taken from Obsidian: the site has a look of its own (viewer.css).
       progress(done, total, "Styles");
       const math = await captureMath(doc);
+      // In the cascade layer below that of the site (viewer.css): the site styles the box of a formula over
+      // what MathJax says, and a snippet, which is in no layer, styles it over both
+      const mathCss = math.css === "" ? "" : `@layer v2s-math {\n${math.css}}\n`;
       if (sealed === null) {
-        await output.text(MATH_STYLES, math.css);
+        await output.text(MATH_STYLES, mathCss);
       } else {
         // Which signs the formulas use says a little of them. The page takes the sheet in as a part of
         // itself, so what the sheet uses is named from the page, not from the folder of the sheet.
-        await output.text(LOCKED_STYLES, dataDocument(await lockText(sealed.keys, LOCKED_STYLES, math.css.replaceAll('url("res/', 'url("app/res/'))));
+        await output.text(LOCKED_STYLES, dataDocument(await lockText(sealed.keys, LOCKED_STYLES, mathCss.replaceAll('url("res/', 'url("app/res/'))));
       }
-      for (const resource of math.resources) {
-        await output.binary("app/" + resource.name, resource.bytes);
+      if (snippets.css !== "") {
+        // After the sheet of the site, so that a snippet can change what it says. Locked as the notes are: it is written for them.
+        if (sealed === null) {
+          await output.text(SNIPPET_STYLES, snippets.css);
+        } else {
+          await output.text(LOCKED_SNIPPETS, dataDocument(await lockText(sealed.keys, LOCKED_SNIPPETS, snippets.css)));
+        }
+      }
+      // A file that the formulas and a snippet both hold is written once
+      const resources = new Map([...math.resources, ...snippets.resources].map((resource) => [resource.name, resource.bytes]));
+      for (const [name, bytes] of resources) {
+        await output.binary("app/" + name, bytes);
       }
       done++;
     } finally {
@@ -376,7 +398,7 @@ async function build(
       notes,
       files: layout.entries,
       searchParts: partCount,
-      inlineTitle: doc.body.classList.contains("show-inline-title"),
+      snippets: snippets.css !== "",
       viewClass,
       icons,
     };
@@ -391,7 +413,7 @@ async function build(
     await output.text("app/viewer.js", VIEWER_JS);
     await output.text("app/frame.js", FRAME_JS);
     // The page itself comes last: a folder without it is not taken for a site
-    await output.text("index.html", indexHtml(sealed === null ? index.name : null));
+    await output.text("index.html", indexHtml(sealed === null ? index.name : null, snippets.css !== ""));
     check();
     progress(total, total, "Writing");
     // Only now does the site take its place: until then there is
@@ -416,6 +438,29 @@ async function build(
   }
 }
 
+/**
+ * The CSS snippets the setting names (snippets.ts), as one sheet for the
+ * site, in the order they are named. A name that is not a snippet of the
+ * vault makes the build fail, and is named.
+ *
+ * @param isOpen true for a site that is not locked (`snippetSheet`)
+ */
+async function readSnippets(app: App, value: string, isOpen: boolean): Promise<SnippetSheet> {
+  const parts: string[] = [];
+  const resources = new Map<string, ArrayBuffer>();
+  for (const name of snippetNames(value)) {
+    const path = normalizePath(snippetPath(app.vault.configDir, name));
+    if (!(await app.vault.adapter.exists(path))) {
+      throw new Error(`There is no CSS snippet "${name}" in the vault: it would be ${path}.`);
+    }
+    const sheet = snippetSheet(await app.vault.adapter.read(path), isOpen);
+    parts.push(`/* ${name.replaceAll("*/", "* /")} */\n${sheet.css}`);
+    for (const resource of sheet.resources) {
+      resources.set(resource.name, resource.bytes);
+    }
+  }
+  return { css: parts.join("\n"), resources: [...resources].map(([name, bytes]) => ({ name, bytes })) };
+}
 
 /**
  * The classes of the view of a note in the site: headings and lists fold, the
@@ -433,11 +478,13 @@ const VIEW_CLASSES = "allow-fold-headings allow-fold-lists show-indentation-guid
  * whatever language Obsidian is set to: a site does not depend on the
  * Obsidian it was built in.
  *
- * @param name the name of the vault, or null for a locked site: its page says nothing of the vault, and has the style sheet of the formulas only once it is opened
+ * @param name the name of the vault, or null for a locked site: its page says nothing of the vault, and has the style sheets of the formulas and of the snippets only once it is opened
+ * @param hasSnippets true for a site with CSS snippets
  */
-function indexHtml(name: string | null): string {
+function indexHtml(name: string | null, hasSnippets: boolean): string {
   const title = (name ?? "Locked").replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const sheet = name === null ? "" : `<link rel="stylesheet" href="${MATH_STYLES}">\n`;
+  const snippets = name === null || !hasSnippets ? "" : `\n<link rel="stylesheet" href="${SNIPPET_STYLES}">`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -445,7 +492,7 @@ function indexHtml(name: string | null): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <link rel="icon" href="data:,">
-${sheet}<link rel="stylesheet" href="app/viewer.css">
+${sheet}<link rel="stylesheet" href="app/viewer.css">${snippets}
 </head>
 <body>
 <noscript>This page needs JavaScript to show the notes.</noscript>

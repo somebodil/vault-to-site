@@ -1,5 +1,5 @@
 import { canLock, fromBase64, lockKeys, type LockKeys, masterKey, toBase64, unlock, unlockText } from "../lock.ts";
-import { LOCKED_FILES, LOCKED_INDEX, LOCKED_STYLES, type LockedSite, type SiteIndex } from "../site-format.ts";
+import { LOCKED_FILES, LOCKED_INDEX, LOCKED_SNIPPETS, LOCKED_STYLES, type LockedSite, type SiteIndex } from "../site-format.ts";
 import { chosenTheme, el, loadData } from "./dom.ts";
 
 /**
@@ -62,8 +62,8 @@ async function opened(site: LockedSite, master: Uint8Array<ArrayBuffer>): Promis
 
 /**
  * Opens a locked site: with the key the browser kept, or with the password
- * the reader gives. Then the style sheet of the formulas is taken in, which
- * is locked as well, and the site starts.
+ * the reader gives. Then the style sheets of the formulas and of the CSS
+ * snippets are taken in, which are locked as well, and the site starts.
  */
 export function openLocked(site: LockedSite, start: (index: SiteIndex, keys: LockKeys) => void): void {
   const body = document.body;
@@ -77,6 +77,14 @@ export function openLocked(site: LockedSite, start: (index: SiteIndex, keys: Loc
       (own?.parentNode ?? document.head).insertBefore(sheet, own);
     } catch {
       // Without it a formula is drawn with other fonts, and can still be read
+    }
+    if (found.index.snippets) {
+      try {
+        // After the sheet of the site, as the page of a site that is not locked has them
+        document.head.appendChild(el("style", { text: await lockedData(found.keys, LOCKED_SNIPPETS) }));
+      } catch {
+        // Without them the notes have the look of the site
+      }
     }
     body.classList.remove("v2s-lock-page", "theme-dark", "theme-light");
     body.querySelector(".v2s-lock")?.remove();

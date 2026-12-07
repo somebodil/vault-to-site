@@ -60,8 +60,8 @@ export interface SiteIndex {
   files: Record<string, FileEntry>;
   /** How many parts the text to search in has */
   searchParts: number;
-  /** True when Obsidian shows the name of a note above its text */
-  inlineTitle: boolean;
+  /** True when the site has CSS snippets: a site that is not locked links them from its page, a locked one has them in `LOCKED_SNIPPETS` */
+  snippets: boolean;
   /** The classes the reading view of Obsidian had by its settings, as the ones that let headings and lists fold */
   viewClass: string;
   /** Icons as SVG, by name: those of Lucide that Obsidian has (ISC License, app/LICENSES.txt) */
@@ -76,6 +76,8 @@ export interface NotePage {
   props: PropertyEntry[];
   /** Headings, for the outline: level and text */
   h: [level: number, text: string][];
+  /** The classes the note asks for with the property `cssclasses`, for the CSS snippets of the site. Not there for none. */
+  c?: string[];
 }
 
 /**
@@ -106,6 +108,10 @@ export const LOCKED_INDEX = "data/index.js";
 export const MATH_STYLES = "app/math.css";
 /** Where a locked site has the style sheet of the formulas: a document of the data, as the signs it names say a little of them */
 export const LOCKED_STYLES = "data/c/0.html";
+/** The CSS snippets of the site, after its own style sheet, with the fonts written into them next to it in `app/res/` */
+export const SNIPPET_STYLES = "app/snippets.css";
+/** Where a locked site has its CSS snippets: a document of the data, as a snippet is written for the notes */
+export const LOCKED_SNIPPETS = "data/c/1.html";
 /** The folder a locked site has its pictures and other files in, each a document of the data */
 export const LOCKED_FILES = "data/a/";
 

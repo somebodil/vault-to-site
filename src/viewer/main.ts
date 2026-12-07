@@ -12,7 +12,7 @@ import { ACTIONS, defaultsOf, hotkeyOf, isTyped, readHotkeys, sameHotkey, writeH
 import { lineView } from "./line-view.ts";
 import { lockAgain, lockedData, lockedFiles, openLocked, type LockedFiles } from "./lock.ts";
 import { outlineView } from "./outline.ts";
-import { copyText, fileView, findHeading, noteBlocks, noteNodes, noteOfAddress, propertiesView, sameAddress } from "./note.ts";
+import { classesOf, copyText, fileView, findHeading, noteBlocks, noteClassSetter, noteNodes, noteOfAddress, propertiesView, sameAddress } from "./note.ts";
 import { watchPreviews } from "./preview.ts";
 import { closePrompt } from "./prompt.ts";
 import { openSettings } from "./settings.ts";
@@ -138,7 +138,6 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
   const icons = index.icons;
   const body = document.body;
   body.classList.add("v2s");
-  body.classList.toggle("show-inline-title", index.inlineTitle);
 
   // ---- Look: dark or light, as the device is set, until the reader chooses ----
   let theme = chosenTheme();
@@ -276,6 +275,8 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
     { cls: `markdown-preview-view markdown-rendered node-insert-event ${viewClass}` },
     [sizer],
   );
+  /** The classes of the note that is shown (`cssclasses`) go on its view, as in Obsidian */
+  const setNoteClasses = noteClassSetter(scroller);
   /** Where a note that was come back to is to be scrolled to, until the reader moves it or it has stood long enough */
   let putBack: number | null = null;
   new ResizeObserver(() => {
@@ -638,9 +639,8 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
     const parts: Node[] = [header];
     let headings: [number, string][] = [];
     let noteLinesOf: ReturnType<typeof noteLines> = [];
-    if (index.inlineTitle) {
-      header.appendChild(el("div", { cls: "inline-title", text: titleOf(path) }));
-    }
+    header.appendChild(el("div", { cls: "inline-title", text: titleOf(path) }));
+    let classes: string[] = [];
     if (note === undefined && file !== undefined) {
       putName();
       // A locked file is opened first: what shows it gets an address of this page
@@ -661,6 +661,7 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
         const again = el("a", { text: "Try again", attr: { href: "#", role: "button" } });
         again.addEventListener("click", () => void show(place));
         sizer.replaceChildren(el("div", { cls: "v2s-empty" }, [document.createTextNode("This note could not be loaded. "), again]));
+        setNoteClasses([]);
         lines.set([]);
         drawOutline([]);
         backlinks.replaceChildren();
@@ -675,10 +676,12 @@ function start(index: SiteIndex, locked: LockedFiles | null): void {
       noteLinesOf = noteLines(nodes);
       parts.push(...noteBlocks(nodes));
       headings = page.h;
+      classes = classesOf(page);
     }
     // The room of the numbers first: set after the note is in place, it would lay the new note out twice
     lines.set(noteLinesOf);
     sizer.replaceChildren(...parts);
+    setNoteClasses(classes);
     current = id;
     dress(sizer, canFold("lists"));
     if (canFold("headings")) {

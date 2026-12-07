@@ -68,6 +68,28 @@ export function noteBlocks(nodes: readonly Node[]): HTMLElement[] {
 }
 
 /**
+ * The classes a note asks for with the property `cssclasses` (`NotePage.c`),
+ * as names a list of classes takes: a snippet of the site can be written for
+ * them, as in Obsidian.
+ */
+export function classesOf(page: { c?: unknown }): string[] {
+  return Array.isArray(page.c) ? page.c.filter((name): name is string => typeof name === "string" && /^\S+$/.test(name)) : [];
+}
+
+/**
+ * Gives a view the classes of the note it shows, in place of those of the
+ * note before. A class the view has of its own is neither added nor taken away.
+ */
+export function noteClassSetter(view: Element): (classes: readonly string[]) => void {
+  let added: string[] = [];
+  return (classes) => {
+    view.classList.remove(...added);
+    added = classes.filter((name) => !view.classList.contains(name));
+    view.classList.add(...added);
+  };
+}
+
+/**
  * The nodes of a note, read back as it was written (`readNote`), for this page.
  *
  * @param isLazy pictures and frames are fetched when they come into sight, not at once: for a small window on a note, which shows a part of it

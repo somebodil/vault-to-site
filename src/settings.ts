@@ -30,6 +30,14 @@ export interface Settings {
    * goes in whatever the ticks and the rules say.
    */
   extra: string;
+  /**
+   * Names of CSS snippets of the vault, separated by commas, as `wide-tables`
+   * (snippets.ts): each is read from the folder `snippets` of the folder of
+   * the settings of the vault, and the site puts it after its own style sheet.
+   * Empty for none. The site does not take the snippets that are on in
+   * Obsidian: a site does not depend on the Obsidian it is built in.
+   */
+  snippets: string;
   format: Format;
   /** The archive a site is written to, from the root of the vault */
   zip: string;
@@ -52,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
   properties: DEFAULT_PROPERTY_RULES,
   only: "",
   extra: "",
+  snippets: "",
   format: "zip",
   // One file in plain sight: it can be shared from a phone, and Obsidian does not list a file it cannot open
   zip: "vault-to-site.zip",
@@ -111,7 +120,7 @@ function samePaths(one: readonly string[], other: readonly string[]): boolean {
   return one.length === other.length && one.every((path, at) => path === other[at]);
 }
 
-const GIVEN_TEXTS: readonly string[] = ["exclude", "include", "properties", "only", "extra", "password", "salt"];
+const GIVEN_TEXTS: readonly string[] = ["exclude", "include", "properties", "only", "extra", "snippets", "password", "salt"];
 const GIVEN_PATHS: readonly string[] = ["zip", "folder"];
 
 /**
@@ -152,7 +161,7 @@ export function givenProblems(given: Record<string, unknown>): string[] {
         problems.push('"format" has to be "zip" or "folder".');
       }
     } else {
-      problems.push(`"${key}" is not a setting: the settings are ticks, exclude, include, properties, only, extra, format, zip, folder, password and salt.`);
+      problems.push(`"${key}" is not a setting: the settings are ticks, exclude, include, properties, only, extra, snippets, format, zip, folder, password and salt.`);
     }
   }
   return problems;
@@ -192,7 +201,7 @@ export function givenTicks(ticks: Ticks, normal: (path: string) => string, has: 
 /** Reads what was saved, and takes the default for what is missing or of the wrong kind */
 export function readSettings(saved: unknown): Settings {
   const data = (typeof saved === "object" && saved !== null ? saved : {}) as Record<string, unknown>;
-  const text = (key: "exclude" | "include" | "properties" | "only" | "extra"): string => {
+  const text = (key: "exclude" | "include" | "properties" | "only" | "extra" | "snippets"): string => {
     const value = data[key];
     return typeof value === "string" ? value : DEFAULT_SETTINGS[key];
   };
@@ -209,6 +218,7 @@ export function readSettings(saved: unknown): Settings {
     properties: text("properties"),
     only: text("only"),
     extra: text("extra"),
+    snippets: text("snippets"),
     format: data.format === "folder" ? "folder" : "zip",
     zip: path("zip"),
     folder: path("folder"),

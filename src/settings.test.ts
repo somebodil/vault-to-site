@@ -36,6 +36,12 @@ describe("readSettings", () => {
     assert.equal(DEFAULT_SETTINGS.include, "");
   });
 
+  it("reads the names of the snippets, and has none to begin with", () => {
+    assert.equal(readSettings({ snippets: "wide-tables, fixed-cols" }).snippets, "wide-tables, fixed-cols");
+    assert.equal(readSettings({ snippets: ["wide-tables"] }).snippets, "");
+    assert.equal(DEFAULT_SETTINGS.snippets, "");
+  });
+
   it("keeps an empty list of property rules: no rule is a choice", () => {
     assert.equal(readSettings({ properties: "" }).properties, "");
   });
@@ -47,21 +53,21 @@ describe("givenProblems", () => {
     assert.deepEqual(givenProblems({}), []);
     assert.deepEqual(givenProblems({ ticks: { on: [""] }, only: "publish: true", format: "folder", folder: "_site" }), []);
     assert.deepEqual(
-      givenProblems({ ticks: { on: ["Guide"], off: [] }, exclude: "", include: "^Guide/", properties: "type: private", only: "", extra: "a.pdf: b.pdf", format: "zip", zip: "site", folder: "out" }),
+      givenProblems({ ticks: { on: ["Guide"], off: [] }, exclude: "", include: "^Guide/", properties: "type: private", only: "", extra: "a.pdf: b.pdf", snippets: "wide-tables", format: "zip", zip: "site", folder: "out" }),
       [],
     );
   });
 
   it("names a key that is not a setting", () => {
     assert.deepEqual(givenProblems({ exlude: "^Private/", ticks: { on: [""] } }), [
-      '"exlude" is not a setting: the settings are ticks, exclude, include, properties, only, extra, format, zip, folder, password and salt.',
+      '"exlude" is not a setting: the settings are ticks, exclude, include, properties, only, extra, snippets, format, zip, folder, password and salt.',
     ]);
     assert.deepEqual(givenProblems({ ticks: { on: [""], of: ["Private"] } }), ['"ticks.of" is not a setting: "ticks" has the lists "on" and "off".']);
   });
 
   it("names a value of the wrong kind", () => {
     assert.deepEqual(givenProblems({ only: ["publish: true"] }), ['"only" has to be text, as it is typed in the dialog.']);
-    for (const key of ["exclude", "include", "properties", "only", "extra"]) {
+    for (const key of ["exclude", "include", "properties", "only", "extra", "snippets"]) {
       for (const value of [null, 5, true, ["x"], { x: 1 }]) {
         assert.deepEqual(givenProblems({ [key]: value }), [`"${key}" has to be text, as it is typed in the dialog.`]);
       }
