@@ -26,7 +26,8 @@ import { planSite } from "./plan.ts";
 import { siteReadme } from "./readme.ts";
 import { iconOfKind, kindOfProperty } from "./kinds.ts";
 import { mathStyles } from "./math.ts";
-import { headingOf, type Prism, renderNote, resourceMap, type RenderContext } from "./render.ts";
+import { type Prism, prismOf } from "./prism.ts";
+import { headingOf, renderNote, resourceMap, type RenderContext } from "./render.ts";
 import { noteClasses, snippetNames, snippetPath, type SnippetSheet, snippetSheet } from "./snippets.ts";
 import { shownValue, shownWords, soleLink } from "./words.ts";
 import { severalAtATime } from "./workers.ts";
@@ -208,8 +209,7 @@ async function build(
   const stage = createDiv({ cls: "vault-to-site-stage" });
   stage.setCssProps({ "--vault-to-site-stage-width": `${String(NOTE_WIDTH)}px` });
   const viewClass = VIEW_CLASSES;
-  // The colors of code: Prism, as Obsidian lends it
-  const prism = (await loadPrism()) as Prism;
+  const prism = await lentPrism();
   const context: RenderContext = { app, noteIds, assets, resourceToPath: resourceMap(app), stage, viewClass, made: new Set(assets.values()), prism };
   const failed: BuildResult["failed"] = [];
   const unfinished: string[] = [];
@@ -469,6 +469,15 @@ async function readSnippets(app: App, value: string, isOpen: boolean): Promise<S
  * of readable length only when the reader asks for it.
  */
 const VIEW_CLASSES = "allow-fold-headings allow-fold-lists show-indentation-guide show-properties";
+
+/** The colors of code: the Prism Obsidian lends, or null where it lends none, or none the build knows (prism.ts) */
+async function lentPrism(): Promise<Prism | null> {
+  try {
+    return prismOf(await loadPrism());
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The page the site opens with. Its language is English, as the site is,

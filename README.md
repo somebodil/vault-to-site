@@ -10,7 +10,7 @@ An [Obsidian](https://obsidian.md) plugin that builds the notes you choose into 
 
 ## Requirements
 
-- Obsidian 1.12.3 or later, on a computer, a phone, or a tablet
+- Obsidian 1.12.3 or later, on a computer, a phone, or a tablet. Which versions are tried, and how a new one is: [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ## Install
 
@@ -93,6 +93,7 @@ The file holds the settings of the dialog under the names `ticks`, `exclude`, `p
 - **No setting is passed over.** A name in the file that is not one of those above, or a value of the wrong kind, as a list where text is read, makes the build fail and is named.
 - **`password`** locks the site, as in the dialog. **`salt`** is 16 bytes or more as base64: give the same one each time, with the same password, and what has not changed stays the same file. Without it, the build makes a new salt, saves it in the file, and says so. Keep the password out of a file that is shared: a build server has a place for secrets.
 - **A note that cannot be drawn makes the build fail,** before the site takes its place. The archive or the folder of the build before stays as it was.
+- **A part that did not arrive in time,** as a diagram or the block of a plugin, does not: what came of the build says which notes had one (see [How a note is drawn](#how-a-note-is-drawn)).
 - **A build that fails** says why in its notice, and the command ends with that error: what started the command sees it fail.
 
 ## What the site has
@@ -208,7 +209,8 @@ The site loads a note, and the text to search in, through a frame that is not se
 - **A line break in a paragraph breaks the line,** as Obsidian shows it as it comes: **Strict line breaks**, under **Editor**, does not count. Before 0.2.16, the site followed it.
 - **An embed of a note in itself,** or in a note that it is embedded in, is a link to the note, and so is an embed more than five deep. Obsidian draws such an embed inside itself again, a few times over.
 - **A reference link to a note,** `[words][x]` with `[x]: Note.md`, leads to the note, as a link of Markdown to a note does.
-- **Callouts and the colors of code** can differ from Obsidian in small things.
+- **Callouts and the colors of code** can differ from Obsidian in small things. Where Obsidian lends no Prism that the plugin knows, code has no colors.
+- **What a plugin draws for a block of code** is taken as it is when it stops changing, as a table of a query. A canvas, as a plugin draws a chart on, is the picture it shows by then, which is taken once it stays the same, two seconds at most. A block of which nothing at all has come in time shows its code. A canvas of a plugin is empty in a site before 0.2.19, and such a block an empty place.
 
 ## The look, and what is not of this plugin
 
@@ -271,6 +273,7 @@ The site loads a note, and the text to search in, through a frame that is not se
 - **Taking in by path, and a value of a property as a regular expression**, were built with the saved settings in Obsidian 1.15.1 on a Mac, from a copy of a real vault of 244 notes. A pattern for paths took in the 41 notes it names with the pictures they use, and a pattern that leaves out won over it. A value between slashes gave the same site as the plain values it stands for, took a value in capital letters, and tried each item of a list. A pattern that is not valid stopped the run with its name, and nothing was written. The dialog was driven by script: it showed the count, the mark in the tree, the list in the step to look over, and it did not go on with a pattern that is not valid.
 - **Building on Linux** ran with the saved settings in Obsidian 1.15.1 on arm64, with no screen: 142 real notes as a folder, and small vaults made for what a build refuses: an archive and a folder that are not the plugin's, a file where an extra file is to go, settings that cannot be read.
 - **Notes drawn by the build** from 0.2.16 on. Obsidian 1.15.1 was asked, through what a plugin may use, where it finds formulas in about 100 short texts, and the build finds them there. A site of 193 real notes, with 1435 formulas, 137 blocks of code and 40 diagrams, was built in Obsidian 1.15.1 on a Mac with 0.2.15, which took what Obsidian drew, and with 0.2.16: every note had the same text to search and the same count of each part, from links to items of lists, and only the box around a diagram differed, which the site sets itself. A note made for it (callouts folded and not, a footnote referred to twice, formulas of every kind and one with a mistake, code in a list, embeds of a heading, a block and a picture, tasks, Strict line breaks on) was the same in both, apart from what this README says above. Open and locked, it was opened in Chromium and WebKit on a Mac: every formula was drawn, the callout folded and opened, each footnote and each way back led to its place, and code had its colors and its button.
+- **The tests in a real Obsidian** from 0.2.19 on ([COMPATIBILITY.md](COMPATIBILITY.md)) passed in Obsidian 1.12.7 and 1.15.1 on a Mac: 81 texts that are hard to read, of which one differs on purpose, and a vault of every part the build draws itself, with a block of a plugin that draws on a canvas and one that draws nothing. Each answer for what Obsidian does not promise was taken out in turn, and the test of it failed. With Prism lent in a shape the plugin does not know, or not at all, the site was built, and only its code had no colors.
 - **Not tried:** building in Obsidian on Windows, on an iPhone or an iPad, the output of plugins of others as Dataview, and moving the note aside with a finger on a real phone.
 
 ## Development
@@ -282,12 +285,14 @@ npm install
 npm run dev     # rebuilds main.js on every change, but not for src/viewer: start it again
 npm run check   # type check, lint, and tests
 npm run build   # type check, then the main.js of a release
+npm run e2e     # the tests in a real Obsidian, after npm run build
 ```
 
 - `src/select` decides what goes into a site. It knows nothing about Obsidian, so its tests run with plain Node.js.
 - `src/build` draws the notes, with Obsidian and with the MathJax of `math.ts`, and writes the site. `source.ts` finds in the text of a note what the build draws itself; it knows nothing about Obsidian either. The zip archive is written by `zip.ts`, without a library.
 - `src/ui` holds the dialog.
 - `src/viewer` is the script of the site, which runs in the browser. It is built on its own and goes into `main.js` as text.
+- `test` holds the tests in a real Obsidian, which `npm run e2e` runs after `npm run build`, with [owpr](https://github.com/somebodil/ow-plugin-runner): `OBSIDIAN_VERSION` names the version, the latest without it. What they try, and why: [COMPATIBILITY.md](COMPATIBILITY.md).
 - `src/lines.ts` counts the lines of a note. The build counts them for the search and the site for an address of lines, with the same code, so a line has the same number in both.
 
 **How the site gets its notes.** `index.html` loads the list of what there is, `data/index.js`, as a script. A note (`data/n/<id>.html`) and a part of the text to search in (`data/s/<n>.html`) are each a small page that holds its content as JSON. The site loads one in a frame that is not seen when it is needed, and the script `app/frame.js` in that page hands the content over as a message (`loadData` in `src/viewer/dom.ts`). Why so:

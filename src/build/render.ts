@@ -3,18 +3,10 @@ import { noteLines, readNote } from "../lines.ts";
 import { mediaKind, noteAddress, titleOf } from "../site-format.ts";
 import { nameOf } from "../select/ticks.ts";
 import { mathDrawer, type MathNode } from "./math.ts";
+import { type CodePart, codeParts, type Prism } from "./prism.ts";
 import { LINK_BASE, type NoteMeta, type Piece, type Prepared, prepareSource, type Span, TOKEN } from "./source.ts";
 import { EMPTY_URL } from "./styles.ts";
 import { shownWords } from "./words.ts";
-
-/** What the build uses of Prism, which Obsidian lends with `loadPrism`: the languages it knows, and how it splits code into its parts */
-export interface Prism {
-  languages: Record<string, unknown>;
-  tokenize(text: string, grammar: unknown): PrismPart[];
-}
-
-/** A part of code as Prism splits it: text, or a token with its kind and what is in it */
-type PrismPart = string | { type: string; alias?: string | string[]; content: PrismPart | PrismPart[] };
 
 /** What the drawing of a note needs to know of the site */
 export interface RenderContext {
@@ -31,7 +23,8 @@ export interface RenderContext {
   made: ReadonlySet<string>;
   /** The classes of the view of a note in the site, which an embedded note has as well */
   viewClass: string;
-  prism: Prism;
+  /** The Prism Obsidian lends, which colors code; null where it lent none the build knows (prism.ts) */
+  prism: Prism | null;
 }
 
 /** A note as the site holds it */
@@ -88,6 +81,7 @@ export async function renderNote(file: TFile, text: string, context: RenderConte
   try {
     const host = await drawPart(drawing, file, text, null, [placeOf(file.path, "")]);
     try {
+      await pictureCanvases(host);
       finish(host, context);
       const html = serialize(host);
       // Counted in the note as the site reads it back, so that the search and the site count the same lines
@@ -99,6 +93,60 @@ export async function renderNote(file: TFile, text: string, context: RenderConte
   } finally {
     component.unload();
   }
+}
+
+/** How often, and how many times at most, what is on the canvases of a note is looked at, until it stays the same */
+const CANVAS_WAIT = 100;
+const CANVAS_LOOKS = 20;
+
+/**
+ * Makes each canvas the picture it shows, as one that a plugin draws a chart
+ * on: what is drawn on a canvas is not part of the page, and the site would
+ * show it empty. What is on them is taken once it stays the same, as a chart
+ * that moves into place stops, and after two seconds at most. A canvas that
+ * may not be read, which has a picture of another site on it, stays as it is.
+ */
+async function pictureCanvases(host: HTMLElement): Promise<void> {
+  const canvases = Array.from(host.querySelectorAll("canvas"));
+  if (canvases.length === 0) {
+    return;
+  }
+  const read = (canvas: HTMLCanvasElement): string | null => {
+    try {
+      return canvas.toDataURL("image/png");
+    } catch {
+      return null;
+    }
+  };
+  let seen = canvases.map(read);
+  for (let looks = 0; looks < CANVAS_LOOKS; looks++) {
+    await new Promise((resolve) => window.setTimeout(resolve, CANVAS_WAIT));
+    const now = canvases.map(read);
+    const isSame = now.every((picture, at) => picture === seen[at]);
+    seen = now;
+    if (isSame) {
+      break;
+    }
+  }
+  canvases.forEach((canvas, at) => {
+    const picture = seen[at];
+    if (picture === null || picture === undefined) {
+      return;
+    }
+    const img = createEl("img", { attr: { src: picture } });
+    for (const name of ["class", "style", "role", "aria-label"]) {
+      const value = canvas.getAttribute(name);
+      if (value !== null) {
+        img.setAttribute(name, value);
+      }
+    }
+    // As large as it was shown; a canvas that was not shown, as large as it was drawn
+    if (canvas.style.width === "") {
+      const isShown = canvas.clientWidth > 0;
+      img.setAttrs({ width: isShown ? canvas.clientWidth : canvas.width, height: isShown ? canvas.clientHeight : canvas.height });
+    }
+    canvas.replaceWith(img);
+  });
 }
 
 /** A note, or a part of it, as a place an embed shows: an embed of a place it is drawn inside of would be drawn without end */
@@ -370,7 +418,8 @@ const LEFT_OUT_CODE = new Set(["query", "base"]);
  * Draws a block of code. Obsidian draws it first, by itself: what is a
  * diagram or the block of a plugin, it draws as such, and that is taken as
  * it is. What it draws as plain code is drawn here, with the colors of Prism
- * and a button that copies it.
+ * and a button that copies it, and so is a block of which nothing at all has
+ * come in time: a site shows its code, not an empty place.
  */
 async function drawCode(drawing: Drawing, piece: Extract<Piece, { kind: "code" }>, sourcePath: string): Promise<HTMLElement> {
   const lang = piece.lang;
@@ -391,9 +440,14 @@ async function drawCode(drawing: Drawing, piece: Extract<Piece, { kind: "code" }
       return codeBlock(piece, drawing.context.prism);
     }
     const isDiagram = lang === "mermaid";
-    const isWaiting = (): boolean => (isDiagram ? box.querySelector("svg") === null : (box.textContent ?? "").trim() === "" && box.querySelector("svg, img, canvas, iframe, video, audio") === null);
+    const showsNothing = (): boolean => (box.textContent ?? "").trim() === "" && box.querySelector("svg, img, canvas, iframe, video, audio") === null;
+    const isWaiting = (): boolean => (isDiagram ? box.querySelector("svg") === null : showsNothing());
     if (!(await quiet(box, isWaiting, 120))) {
       drawing.isWhole = false;
+    }
+    // Nothing came, not even a box with something in it: at most the empty box Obsidian makes for the block
+    if (showsNothing() && box.querySelectorAll("*").length <= 1) {
+      return codeBlock(piece, drawing.context.prism);
     }
     const block = createDiv({ cls: isDiagram ? "mermaid" : `block-language-${lang}` });
     // What Obsidian drew is put in a block of the build's own. A single box around it is left out.
@@ -407,20 +461,11 @@ async function drawCode(drawing: Drawing, piece: Extract<Piece, { kind: "code" }
 }
 
 /** A block of plain code, as Obsidian shows one: its words colored by Prism, with a button that copies it */
-function codeBlock(piece: Extract<Piece, { kind: "code" }>, prism: Prism): HTMLElement {
+function codeBlock(piece: Extract<Piece, { kind: "code" }>, prism: Prism | null): HTMLElement {
   const cls = piece.lang === "" ? undefined : `language-${piece.lang}`;
   const pre = createEl("pre", { cls });
   const code = pre.createEl("code", { cls });
-  const grammar = piece.lang === "" ? undefined : prism.languages[piece.lang.toLowerCase()];
-  let parts: PrismPart[] = [piece.code];
-  if (typeof grammar === "object" && grammar !== null) {
-    try {
-      parts = prism.tokenize(piece.code, grammar);
-    } catch {
-      // A language Prism cannot read this code in: the code without colors
-    }
-  }
-  appendParts(code, parts);
+  appendParts(code, codeParts(piece.code, piece.lang, prism));
   if (piece.isEmpty !== true) {
     code.appendText("\n");
   }
@@ -434,13 +479,12 @@ function codeBlock(piece: Extract<Piece, { kind: "code" }>, prism: Prism): HTMLE
   return pre;
 }
 
-function appendParts(el: HTMLElement, parts: PrismPart | PrismPart[]): void {
-  for (const part of Array.isArray(parts) ? parts : [parts]) {
+function appendParts(el: HTMLElement, parts: CodePart[]): void {
+  for (const part of parts) {
     if (typeof part === "string") {
       el.appendText(part);
     } else {
-      const aliases = part.alias === undefined ? [] : Array.isArray(part.alias) ? part.alias : [part.alias];
-      appendParts(el.createSpan({ cls: ["token", part.type, ...aliases].join(" ") }), part.content);
+      appendParts(el.createSpan({ cls: ["token", ...part.kinds].join(" ") }), part.content);
     }
   }
 }

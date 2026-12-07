@@ -96,5 +96,9 @@ async function build(app: App, saved: unknown, version: string, keepSalt: (salt:
     `Built the site in ${result.place}: ${going}${result.salt === null ? "" : ", locked"}, ${String(Math.round(result.bytes / 1024))} KB, in ${(result.millis / 1000).toFixed(1)} s.`,
     ...choice.extra.map((file) => `"${file.from}" went in as "${file.to}".`),
     ...lines,
+    // As the dialog says it: a diagram or the block of a plugin that is not in the site as Obsidian would show it
+    ...(result.unfinished.length === 0
+      ? []
+      : [`${String(result.unfinished.length)} ${result.unfinished.length === 1 ? "note" : "notes"} had a part that did not arrive in time, and went in as far as it had come, or as its code where nothing had: ${result.unfinished.join(", ")}`]),
   ];
 }

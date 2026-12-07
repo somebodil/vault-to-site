@@ -1,0 +1,46 @@
+name: Obsidian
+
+# The tests in a real Obsidian (test/e2e.ts), with the oldest version they can
+# run in and the latest: on every push, and once a week, so that a new
+# Obsidian is tried before anybody finds out that a site of it is not right.
+# See COMPATIBILITY.md.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      obsidian-version:
+        description: A version of Obsidian to try besides the oldest
+        default: latest
+
+permissions:
+  contents: read
+
+jobs:
+  obsidian:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["${{ inputs.obsidian-version || 'latest' }}", "1.12.7"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - id: version
+        run: echo "version=$(node node_modules/ow-plugin-runner/bin/owpr.js resolve-version "${{ matrix.version }}")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.owpr
+          key: obsidian-${{ runner.os }}-${{ runner.arch }}-${{ steps.version.outputs.version }}
+      - name: The tests in Obsidian ${{ steps.version.outputs.version }}
+        env:
+          OBSIDIAN_VERSION: ${{ steps.version.outputs.version }}
+        run: npm run e2e

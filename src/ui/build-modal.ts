@@ -460,7 +460,7 @@ export class BuildModal extends Modal {
           : `The site is the folder "${result.place}" in the vault. Open index.html in it with a browser.`,
       ];
       if (result.unfinished.length > 0) {
-        lines.push(`${count(result.unfinished.length, "note")} had a part that did not arrive in time, and went in without it: ${result.unfinished.join(", ")}`);
+        lines.push(`${count(result.unfinished.length, "note")} had a part that did not arrive in time, and went in as far as it had come, or as its code where nothing had: ${result.unfinished.join(", ")}`);
       }
       if (result.failed.length > 0) {
         lines.push(`${count(result.failed.length, "note")} could not be drawn, and the site says so in their place: ${result.failed.map((x) => x.path).join(", ")}`);

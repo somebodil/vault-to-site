@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "node --test \"src/**/*.test.ts\"",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check": "npm run typecheck && npm run lint && npm test",
+    "e2e": "node --test test/e2e.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.6",
@@ -20,6 +21,7 @@
     "eslint-plugin-obsidianmd": "0.6.0",
     "mathjax-full": "3.2.2",
     "obsidian": "1.14.4",
+    "ow-plugin-runner": "0.5.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.73.0"
   }

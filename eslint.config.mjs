@@ -26,7 +26,7 @@ export default defineConfig([
   },
   {
     // `describe` and `it` of node:test return promises that the test runner takes care of
-    files: ["**/*.test.ts"],
+    files: ["**/*.test.ts", "test/e2e.ts"],
     rules: {
       "@typescript-eslint/no-floating-promises": "off",
     },
