@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { noteClasses, snippetNames, snippetPath, snippetSheet } from "./snippets.ts";
+import { noteClasses, snippetFolderOf, snippetNames, snippetSheet, snippetsWithout } from "./snippets.ts";
 import { EMPTY_URL } from "./styles.ts";
+
+/** As `normalizePath` of Obsidian makes a path: no slash at its ends, and one between its parts */
+const normalize = (path: string): string => path.replace(/\/+/g, "/").replace(/^\/|\/$/g, "");
 
 describe("snippetNames", () => {
   it("reads names separated by commas, with or without .css, each once", () => {
@@ -9,9 +12,46 @@ describe("snippetNames", () => {
     assert.deepEqual(snippetNames(""), []);
     assert.deepEqual(snippetNames(" , "), []);
   });
+});
 
-  it("finds a snippet where Obsidian keeps it", () => {
-    assert.equal(snippetPath(".obsidian", "fixed-cols"), ".obsidian/snippets/fixed-cols.css");
+describe("snippetFolderOf", () => {
+  it("asks Obsidian where it keeps snippets, as it says", () => {
+    const customCss = {
+      configDir: ".config",
+      getSnippetsFolder(this: { configDir: string }): string {
+        return `${this.configDir}/snippets/`;
+      },
+    };
+    assert.equal(snippetFolderOf({ customCss }, normalize), ".config/snippets");
+  });
+
+  it("has no folder where Obsidian does not say, or says what is no path", () => {
+    assert.equal(snippetFolderOf({}, normalize), null);
+    assert.equal(snippetFolderOf({ customCss: null }, normalize), null);
+    assert.equal(snippetFolderOf({ customCss: {} }, normalize), null);
+    assert.equal(snippetFolderOf({ customCss: { getSnippetsFolder: ".obsidian/snippets" } }, normalize), null);
+    assert.equal(snippetFolderOf({ customCss: { getSnippetsFolder: () => 42 } }, normalize), null);
+    assert.equal(snippetFolderOf({ customCss: { getSnippetsFolder: () => "/" } }, normalize), null);
+    assert.equal(
+      snippetFolderOf(
+        {
+          customCss: {
+            getSnippetsFolder: () => {
+              throw new Error("changed");
+            },
+          },
+        },
+        normalize,
+      ),
+      null,
+    );
+  });
+});
+
+describe("snippetsWithout", () => {
+  it("names the snippets that went without", () => {
+    assert.equal(snippetsWithout(["a", "b"]), 'The CSS snippets "a", "b" went without: this Obsidian does not say where it keeps snippets, or that folder is not there.');
+    assert.match(snippetsWithout(["a"]), /^The CSS snippet "a" went without/);
   });
 });
 

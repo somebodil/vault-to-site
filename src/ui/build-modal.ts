@@ -2,7 +2,7 @@ import { newSalt, passwordProblem } from "../lock.ts";
 import { type App, Modal, normalizePath, Setting, type TextAreaComponent, type TextComponent } from "obsidian";
 import { planSite, readVault } from "../build/plan.ts";
 import { BuildStopped, buildSite } from "../build/site.ts";
-import { snippetNames, snippetPath } from "../build/snippets.ts";
+import { snippetFolderOf, snippetNames, snippetsWithout } from "../build/snippets.ts";
 import { signatureOf, type Choice, type VaultFile } from "../select/choose.ts";
 import { parseExcludeRules } from "../select/exclude.ts";
 import { propertyProblems } from "../select/properties.ts";
@@ -187,10 +187,11 @@ export class BuildModal extends Modal {
         ruleInput(area, "extra");
       });
 
+    const snippetFolder = snippetFolderOf(this.app, normalizePath);
     new Setting(contentEl)
       .setName("CSS snippets")
       .setDesc(
-        `Names of CSS snippets of this vault, separated by commas, as Appearance lists them. Each is read from ${this.app.vault.configDir}/snippets and goes into the site after its style sheet, and a note keeps the classes its cssclasses give it. Empty for none: the site does not take the snippets that are on in Obsidian.`,
+        `Names of CSS snippets of this vault, separated by commas, as Appearance lists them. Each is read from the folder where Obsidian keeps them${snippetFolder === null ? "" : `, ${snippetFolder}`}, and goes into the site after its style sheet, and a note keeps the classes its cssclasses give it. Empty for none: the site does not take the snippets that are on in Obsidian.`,
       )
       .addText((text) => {
         // Not a rule: what goes into the site does not change with it, so the vault is not worked through again
@@ -303,7 +304,8 @@ export class BuildModal extends Modal {
     }
     const place =
       `${this.settings.format === "zip" ? "the archive" : "the folder"} "${placeOf(this.settings, normalizePath)}"`;
-    const snippets = snippetNames(this.settings.snippets).map((name) => normalizePath(snippetPath(this.app.vault.configDir, name)));
+    const snippetFolder = snippetFolderOf(this.app, normalizePath);
+    const snippets = snippetNames(this.settings.snippets).map((name) => (snippetFolder === null ? name : normalizePath(`${snippetFolder}/${name}.css`)));
     const parts = [count(choice.notes.length, "note"), count(choice.files.length + choice.extra.length, "other file")];
     if (snippets.length > 0) {
       parts.push(count(snippets.length, "CSS snippet"));
@@ -344,7 +346,14 @@ export class BuildModal extends Modal {
       );
     }
     if (snippets.length > 0) {
-      list("CSS snippets", snippets, true, "Named under CSS snippets. A snippet that is not there makes the build fail.");
+      list(
+        "CSS snippets",
+        snippets,
+        true,
+        snippetFolder === null
+          ? "Named under CSS snippets. This Obsidian does not say where it keeps snippets: the site goes without them, and the build says so."
+          : "Named under CSS snippets. A snippet that is not there makes the build fail.",
+      );
     }
     if (choice.byProperty.length > 0) {
       list(
@@ -464,6 +473,9 @@ export class BuildModal extends Modal {
       }
       if (result.failed.length > 0) {
         lines.push(`${count(result.failed.length, "note")} could not be drawn, and the site says so in their place: ${result.failed.map((x) => x.path).join(", ")}`);
+      }
+      if (result.snippetsWithout.length > 0) {
+        lines.push(snippetsWithout(result.snippetsWithout));
       }
       if (result.mentions.length > 0) {
         lines.push(

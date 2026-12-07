@@ -6,10 +6,13 @@ import { EMPTY_URL, fileOfData, URL_IN_CSS } from "./styles.ts";
  * `snippets` names, and the classes a note asks for with the property
  * `cssclasses`, which a snippet is often written for.
  *
- * Obsidian keeps a snippet as a file in the folder `snippets` of the folder
- * of the settings of the vault, and names it by that file without `.css`.
- * The site takes the snippets the setting names, not those that are on in
- * Obsidian: a site does not depend on the Obsidian it is built in.
+ * Obsidian keeps a snippet as a file in a folder of its own, and names it by
+ * that file without `.css`. Where that folder is, Obsidian says with
+ * `app.customCss.getSnippetsFolder()`, which is not part of its API: the
+ * build asks it there (COMPATIBILITY.md), and where an Obsidian does not say,
+ * the site goes without its snippets and the build says so. The site takes
+ * the snippets the setting names, not those that are on in Obsidian: a site
+ * does not depend on the Obsidian it is built in.
  */
 
 /** The names a setting gives, separated by commas: each without `.css`, once, in the order they are written */
@@ -21,9 +24,40 @@ export function snippetNames(value: string): string[] {
   return [...new Set(names)];
 }
 
-/** Where Obsidian keeps the snippet of a name, from the root of the vault */
-export function snippetPath(configDir: string, name: string): string {
-  return `${configDir}/snippets/${name}.css`;
+/**
+ * Where Obsidian keeps the CSS snippets of the vault, from the root of the
+ * vault, as it says itself with `app.customCss.getSnippetsFolder()`: null
+ * where it does not say, as an Obsidian that has taken that away or changed
+ * it. Not part of the API of Obsidian (COMPATIBILITY.md).
+ *
+ * @param app the app of Obsidian, as a plugin has it
+ * @param normalize makes a path as Obsidian writes it (`normalizePath`)
+ */
+export function snippetFolderOf(app: object, normalize: (path: string) => string): string | null {
+  try {
+    const css: unknown = (app as { customCss?: unknown }).customCss;
+    if (typeof css !== "object" || css === null) {
+      return null;
+    }
+    const ask: unknown = (css as { getSnippetsFolder?: unknown }).getSnippetsFolder;
+    if (typeof ask !== "function") {
+      return null;
+    }
+    const folder: unknown = (ask as () => unknown).call(css);
+    if (typeof folder !== "string") {
+      return null;
+    }
+    const path = normalize(folder);
+    return path === "" ? null : path;
+  } catch {
+    return null;
+  }
+}
+
+/** What a build says of the snippets it went without, as the Obsidian it ran in did not say where its snippets are */
+export function snippetsWithout(names: string[]): string {
+  const named = names.map((name) => `"${name}"`).join(", ");
+  return `The CSS ${names.length === 1 ? "snippet" : "snippets"} ${named} went without: this Obsidian does not say where it keeps snippets, or that folder is not there.`;
 }
 
 /** A snippet as a style sheet of the site, and the files that were written into it */

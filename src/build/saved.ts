@@ -5,6 +5,7 @@ import { givenProblems, givenTicks, readSettings, type Settings } from "../setti
 import { planSite } from "./plan.ts";
 import { whenReady } from "./ready.ts";
 import { buildSite } from "./site.ts";
+import { snippetsWithout } from "./snippets.ts";
 
 /**
  * Builds the site with the settings saved in the vault, with no dialog: for
@@ -96,6 +97,7 @@ async function build(app: App, saved: unknown, version: string, keepSalt: (salt:
     `Built the site in ${result.place}: ${going}${result.salt === null ? "" : ", locked"}, ${String(Math.round(result.bytes / 1024))} KB, in ${(result.millis / 1000).toFixed(1)} s.`,
     ...choice.extra.map((file) => `"${file.from}" went in as "${file.to}".`),
     ...lines,
+    ...(result.snippetsWithout.length === 0 ? [] : [snippetsWithout(result.snippetsWithout)]),
     // As the dialog says it: a diagram or the block of a plugin that is not in the site as Obsidian would show it
     ...(result.unfinished.length === 0
       ? []

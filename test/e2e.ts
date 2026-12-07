@@ -70,6 +70,9 @@ const NOTES: Record<string, string> = {
   ].join("\n"),
 };
 
+/** A CSS snippet of the vault, where Obsidian keeps snippets: the build asks Obsidian where that is, which Obsidian does not promise */
+const SNIPPET = ".v2s-probe-snippet { color: rebeccapurple; }\n";
+
 const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><rect width="20" height="20" fill="#3060c0"/></svg>\n';
 
 /** What owpr gives back with `--json` */
@@ -114,6 +117,8 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
   let index: SiteIndex;
   let cases: string[];
   let differs: Record<string, string>;
+  /** The CSS snippets of the site, as it has them in `app/snippets.css` */
+  let snippets = "";
   const pageOf = new Map<string, NotePage>();
 
   before(async () => {
@@ -126,6 +131,8 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
       await writeFile(join(vault, path), text);
     }
     await writeFile(join(vault, "picture.svg"), PICTURE);
+    await mkdir(join(vault, ".obsidian", "snippets"), { recursive: true });
+    await writeFile(join(vault, ".obsidian", "snippets", "v2s-probe.css"), SNIPPET);
     for (const [at, text] of cases.entries()) {
       await writeFile(join(vault, "Cases", `Case ${String(at).padStart(2, "0")}.md`), text);
     }
@@ -136,7 +143,7 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
       JSON.stringify({ id: "v2s-probe", name: "v2s probe", version: "1.0.0", minAppVersion: "1.12.3", description: "For the tests of vault-to-site.", author: "vault-to-site", isDesktopOnly: false }),
     );
     const settings = join(work, "settings.json");
-    await writeFile(settings, JSON.stringify({ ticks: { on: [""] }, format: "folder", folder: "_site" }));
+    await writeFile(settings, JSON.stringify({ ticks: { on: [""] }, format: "folder", folder: "_site", snippets: "v2s-probe" }));
     const args = join(work, "args.json");
     await writeFile(args, JSON.stringify({ cases }));
     // The probe first, so that its blocks are there when the site is built
@@ -145,6 +152,9 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
       ...["--run", probe, "v2sProbe.draw", "--run", ROOT, "vaultToSite.buildSaved", "--run", probe, "v2sProbe.canvasPicture"],
     ]);
     const site = join(vault, "_site");
+    if (existsSync(join(site, "app", "snippets.css"))) {
+      snippets = await readFile(join(site, "app", "snippets.css"), "utf8");
+    }
     if (existsSync(join(site, "data", "index.js"))) {
       const script = await readFile(join(site, "data", "index.js"), "utf8");
       index = JSON.parse(script.slice(script.indexOf("{"), script.lastIndexOf("}") + 1)) as SiteIndex;
@@ -178,6 +188,13 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
     // The block that nothing draws, and no other part
     assert.match(said, /had a part that did not arrive in time.*: Code\.md$/m, said);
     assert.equal(pageOf.size, Object.keys(NOTES).length + cases.length);
+  });
+
+  it("takes a CSS snippet from the folder where Obsidian says it keeps snippets", () => {
+    const said = String(result.calls[1]?.result);
+    assert.doesNotMatch(said, /went without/, said);
+    assert.ok(snippets.includes("/* v2s-probe */"), snippets);
+    assert.match(snippets, /\.v2s-probe-snippet\s*\{\s*color:\s*rebeccapurple;?\s*\}/);
   });
 
   it("finds the blocks of code and the formulas where Obsidian finds them", () => {

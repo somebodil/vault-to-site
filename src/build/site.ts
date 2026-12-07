@@ -28,7 +28,7 @@ import { iconOfKind, kindOfProperty } from "./kinds.ts";
 import { mathStyles } from "./math.ts";
 import { type Prism, prismOf } from "./prism.ts";
 import { headingOf, renderNote, resourceMap, type RenderContext } from "./render.ts";
-import { noteClasses, snippetNames, snippetPath, type SnippetSheet, snippetSheet } from "./snippets.ts";
+import { noteClasses, snippetFolderOf, snippetNames, type SnippetSheet, snippetSheet } from "./snippets.ts";
 import { shownValue, shownWords, soleLink } from "./words.ts";
 import { severalAtATime } from "./workers.ts";
 
@@ -54,6 +54,8 @@ interface BuildResult {
   unfinished: string[];
   /** Notes that a rule is meant for and whose name shows on a page of the site */
   mentions: Mention[];
+  /** CSS snippets named by their names that went without, as the folder of snippets is not in the vault (`readSnippets`) */
+  snippetsWithout: string[];
   /** The salt of a locked site, and null for a site that everyone can read. No secret: the site says it. */
   salt: string | null;
 }
@@ -427,6 +429,7 @@ async function build(
       failed: failed.sort((a, b) => a.path.localeCompare(b.path)),
       unfinished: unfinished.sort(),
       mentions: mentions.found(),
+      snippetsWithout: snippets.without,
       salt: sealed?.salt ?? null,
     };
   } catch (error) {
@@ -437,26 +440,35 @@ async function build(
 
 /**
  * The CSS snippets the setting names (snippets.ts), as one sheet for the
- * site, in the order they are named. A name that is not a snippet of the
- * vault makes the build fail, and is named.
+ * site, in the order they are named, from the folder where Obsidian says it
+ * keeps them (`snippetFolderOf`). A name that is not a snippet there makes
+ * the build fail, and is named. Where Obsidian does not say, or the folder
+ * it says is not there, the site goes without every snippet, and they are
+ * in `without`: what Obsidian does not promise does not make a build fail.
  *
  * @param isOpen true for a site that is not locked (`snippetSheet`)
  */
-async function readSnippets(app: App, value: string, isOpen: boolean): Promise<SnippetSheet> {
+async function readSnippets(app: App, value: string, isOpen: boolean): Promise<SnippetSheet & { without: string[] }> {
+  const names = snippetNames(value);
   const parts: string[] = [];
   const resources = new Map<string, ArrayBuffer>();
-  for (const name of snippetNames(value)) {
-    const path = normalizePath(snippetPath(app.vault.configDir, name));
-    if (!(await app.vault.adapter.exists(path))) {
+  const adapter = app.vault.adapter;
+  const folder = names.length === 0 ? null : snippetFolderOf(app, normalizePath);
+  if (names.length > 0 && (folder === null || (await adapter.stat(folder))?.type !== "folder")) {
+    return { css: "", resources: [], without: names };
+  }
+  for (const name of names) {
+    const path = normalizePath(`${folder ?? ""}/${name}.css`);
+    if ((await adapter.stat(path))?.type !== "file") {
       throw new Error(`There is no CSS snippet "${name}" in the vault: it would be ${path}.`);
     }
-    const sheet = snippetSheet(await app.vault.adapter.read(path), isOpen);
+    const sheet = snippetSheet(await adapter.read(path), isOpen);
     parts.push(`/* ${name.replaceAll("*/", "* /")} */\n${sheet.css}`);
     for (const resource of sheet.resources) {
       resources.set(resource.name, resource.bytes);
     }
   }
-  return { css: parts.join("\n"), resources: [...resources].map(([name, bytes]) => ({ name, bytes })) };
+  return { css: parts.join("\n"), resources: [...resources].map(([name, bytes]) => ({ name, bytes })), without: [] };
 }
 
 /**
