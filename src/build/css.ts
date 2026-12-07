@@ -173,8 +173,3 @@ export function rewriteCss(text: string): string {
   }
   return css;
 }
-
-/** How many rules a sheet has at its top, as a browser counts them: without the statements it does not keep as rules */
-export function topRuleCount(text: string): number {
-  return splitRules(text).filter((rule) => !/^@charset\b/i.test(rule.prelude)).length;
-}

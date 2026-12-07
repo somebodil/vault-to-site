@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fileOfData, isMathRule, URL_IN_CSS } from "./styles.ts";
+import { fileOfData, URL_IN_CSS } from "./styles.ts";
 
 describe("fileOfData", () => {
   const bytes = Buffer.from(Array.from({ length: 30_000 }, (_, i) => (i * 7919) & 0xff));
@@ -23,22 +23,6 @@ describe("fileOfData", () => {
     assert.equal(fileOfData("data:image/png;base64,iVBORw0KGgo="), null);
     assert.equal(fileOfData("data:application/octet-stream;base64," + bytes.toString("base64")), null);
     assert.equal(fileOfData("data:image/svg+xml;utf8," + "x".repeat(30_000)), null);
-  });
-});
-
-describe("isMathRule", () => {
-  it("takes the rules of the elements and the fonts of MathJax", () => {
-    assert.equal(isMathRule('mjx-container[jax="CHTML"] { line-height: 0; }'), true);
-    assert.equal(isMathRule('mjx-c.mjx-c1D45B::before { padding: 0.442em 0.6em 0px 0px; content: "n"; }'), true);
-    assert.equal(isMathRule(".MJX-TEX, mjx-mi { font-family: MJX-TEX-I; }"), true);
-    assert.equal(isMathRule('@font-face { font-family: MJX-TEX-I; src: url("app://obsidian.md/lib/mathjax/x.woff2") format("woff2"); }'), true);
-  });
-
-  it("leaves a rule of anything else, and a font of another", () => {
-    assert.equal(isMathRule(".markdown-rendered p { margin: 0; }"), false);
-    assert.equal(isMathRule("mjx-container, .callout { color: red; }"), false);
-    assert.equal(isMathRule('@font-face { font-family: "Pretendard"; src: url("x.woff2"); }'), false);
-    assert.equal(isMathRule("body { --mjx-size: 1; }"), false);
   });
 });
 

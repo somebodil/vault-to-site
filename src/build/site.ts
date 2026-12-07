@@ -1,4 +1,4 @@
-import { type App, getIcon, normalizePath, parseLinktext, Platform, TFile } from "obsidian";
+import { type App, getIcon, loadPrism, normalizePath, parseLinktext, Platform, TFile } from "obsidian";
 import { signatureOf } from "../select/choose.ts";
 import { canLock, isSalt, keyedName, lock, LOCK_ROUNDS, lockKeys, lockText, masterKey, newSalt, passwordProblem, toBase64 } from "../lock.ts";
 import { placeOf, type Settings } from "../settings.ts";
@@ -25,9 +25,9 @@ import { FolderOutput, isSiteArchive, MARKER, markerText, type SiteOutput, ZipOu
 import { planSite } from "./plan.ts";
 import { siteReadme } from "./readme.ts";
 import { iconOfKind, kindOfProperty } from "./kinds.ts";
-import { headingOf, renderNote, resourceMap, type RenderContext } from "./render.ts";
+import { mathStyles } from "./math.ts";
+import { headingOf, type Prism, renderNote, resourceMap, type RenderContext } from "./render.ts";
 import { noteClasses, snippetNames, snippetPath, type SnippetSheet, snippetSheet } from "./snippets.ts";
-import { captureMath } from "./styles.ts";
 import { shownValue, shownWords, soleLink } from "./words.ts";
 import { severalAtATime } from "./workers.ts";
 
@@ -100,9 +100,9 @@ const BUILDING = "vaultToSiteIsBuilding";
 const marks = window as unknown as Record<string, unknown>;
 
 /**
- * Builds the site: decides what it holds, has Obsidian draw every note, and
- * writes the notes, the list of them, the text to search in, the style sheets
- * of Obsidian, the files the notes use and the script that shows it all.
+ * Builds the site: decides what it holds, draws every note, and writes the
+ * notes, the list of them, the text to search in, the style sheets, the files
+ * the notes use and the script that shows it all.
  *
  * @param settings read once, when the build starts: what is changed in them while it runs changes nothing of it
  * @param reviewed the sign (`signatureOf`) of the choice the build is to hold: the one that was looked over in the dialog, or the one a program worked out. The build is not done when the vault has changed since.
@@ -208,7 +208,9 @@ async function build(
   const stage = createDiv({ cls: "vault-to-site-stage" });
   stage.setCssProps({ "--vault-to-site-stage-width": `${String(NOTE_WIDTH)}px` });
   const viewClass = VIEW_CLASSES;
-  const context: RenderContext = { app, noteIds, assets, resourceToPath: resourceMap(app), stage, viewClass, made: new Set(assets.values()) };
+  // The colors of code: Prism, as Obsidian lends it
+  const prism = (await loadPrism()) as Prism;
+  const context: RenderContext = { app, noteIds, assets, resourceToPath: resourceMap(app), stage, viewClass, made: new Set(assets.values()), prism };
   const failed: BuildResult["failed"] = [];
   const unfinished: string[] = [];
   const mentions = mentionFinder(choice.guarded);
@@ -327,19 +329,16 @@ async function build(
         throw new Error(`${String(failed.length)} notes could not be drawn: ${failed.map((one) => `${one.path} (${one.message})`).join("; ")}. The site was not finished.`);
       }
 
-      // After the notes: drawing a formula adds the styles of the signs it uses. That sheet of MathJax is the
-      // only one taken from Obsidian: the site has a look of its own (viewer.css).
       progress(done, total, "Styles");
-      const math = await captureMath(doc);
-      // In the cascade layer below that of the site (viewer.css): the site styles the box of a formula over
-      // what MathJax says, and a snippet, which is in no layer, styles it over both
-      const mathCss = math.css === "" ? "" : `@layer v2s-math {\n${math.css}}\n`;
+      // The sheet of the formulas, which the MathJax of the plugin draws (math.ts). In the cascade layer below
+      // that of the site (viewer.css): the site styles the box of a formula over what MathJax says, and a
+      // snippet, which is in no layer, styles it over both.
+      const mathCss = `@layer v2s-math {\n${mathStyles()}}\n`;
       if (sealed === null) {
         await output.text(MATH_STYLES, mathCss);
       } else {
-        // Which signs the formulas use says a little of them. The page takes the sheet in as a part of
-        // itself, so what the sheet uses is named from the page, not from the folder of the sheet.
-        await output.text(LOCKED_STYLES, dataDocument(await lockText(sealed.keys, LOCKED_STYLES, mathCss.replaceAll('url("res/', 'url("app/res/'))));
+        // Locked as the notes are, as it was when it said which signs the formulas use
+        await output.text(LOCKED_STYLES, dataDocument(await lockText(sealed.keys, LOCKED_STYLES, mathCss)));
       }
       if (snippets.css !== "") {
         // After the sheet of the site, so that a snippet can change what it says. Locked as the notes are: it is written for them.
@@ -349,10 +348,8 @@ async function build(
           await output.text(LOCKED_SNIPPETS, dataDocument(await lockText(sealed.keys, LOCKED_SNIPPETS, snippets.css)));
         }
       }
-      // A file that the formulas and a snippet both hold is written once
-      const resources = new Map([...math.resources, ...snippets.resources].map((resource) => [resource.name, resource.bytes]));
-      for (const [name, bytes] of resources) {
-        await output.binary("app/" + name, bytes);
+      for (const resource of snippets.resources) {
+        await output.binary("app/" + resource.name, resource.bytes);
       }
       done++;
     } finally {

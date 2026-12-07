@@ -1,6 +1,6 @@
 # vault-to-site
 
-An [Obsidian](https://obsidian.md) plugin that builds the notes you choose into a website to read them: one zip archive, with an `index.html` in it that you open with a browser. Obsidian itself draws every note for it, and the site shows them with a look of its own, light and dark. It cannot be edited.
+An [Obsidian](https://obsidian.md) plugin that builds the notes you choose into a website to read them: one zip archive, with an `index.html` in it that you open with a browser. Every note is drawn as Obsidian draws it in reading view, and the site shows them with a look of its own, light and dark. It cannot be edited.
 
 - **It opens from a file.** Unpack the archive and double-click `index.html`: no server, no network. The same files also work on a web server or on GitHub Pages as they are.
 - **You choose what goes in.** Tick folders and notes in a tree, leave notes out or take in only some of them by their path or by a property, with regular expressions for both. Pictures and other files are not chosen: they come with the notes that use them.
@@ -57,7 +57,7 @@ If you sync the vault, keep it out of the sync: with git, add `vault-to-site.zip
 **Lock with a password** in the dialog is empty to begin with: the site is not locked, and everyone who has it can read it. With a password, the build locks the site, and the site asks for the password before it shows anything. It still opens from a file, with no server.
 
 - **What is locked:** the text and the properties of every note, the names of the notes, files and folders, the links between them, the text to search in, every picture and other file, a file at a path of its own, the style sheet of the formulas, and the CSS snippets with the fonts written into them. A file at a path of its own is no longer at that path, where everyone could read it: the site shows it from its list of files, after the password. The page says nothing of the vault, not its name either.
-- **What is not locked:** the script and the style sheet of the site, the fonts of the formulas and the licenses, which hold nothing of the notes; how many notes and files there are, and how large each is; the version of the plugin.
+- **What is not locked:** the script and the style sheet of the site and the licenses, which hold nothing of the notes; how many notes and files there are, and how large each is; the version of the plugin.
 - **How it is locked:** each file by itself with AES-256-GCM, with what a browser has for it (Web Crypto) and nothing of the plugin's own making. The key is made of the password by PBKDF2 with HMAC-SHA-512, a salt of 32 bytes and 1,000,000 rounds, so each guess at the password costs that work. A file opens only at its path, and a file that was changed does not open. The names of the files in the site are made of their paths with a key, so nobody can try whether a path they think of is in the site. A key of 256 bits and these hashes are held to stand against a quantum computer too: nothing here rests on RSA or elliptic curves.
 - **The password is what is left to guess.** Everyone can get the files of a site on the web and try passwords on their own computer, as fast as they can pay for. A password has to have 12 letters or more, and should be much longer than that, or drawn by chance: five or six words that have nothing to do with each other, or 20 letters and digits from a password manager.
 - **There is no other way in.** A site whose password is lost cannot be opened. Build it again from the vault.
@@ -180,7 +180,7 @@ In the tree, a ticked note that a rule keeps out is crossed out, with the rule b
 A note that is not part of the site leaves nothing in it:
 
 - It is not in the list of files, not in the search, and not among the backlinks.
-- **An embed of it is emptied,** also an embed inside an embedded note. Obsidian puts the text of an embedded note into the note that embeds it. The build takes it out again, and the site says "Not part of this site" in its place.
+- **An embed of it is empty,** also an embed inside an embedded note. The build draws an embedded note from the note itself, and draws nothing of one that is not part of the site: the site says "Not part of this site" in its place.
 - **A link to it leads nowhere.** The words the link shows stay, because they are part of the note that has the link: a link written without other words shows the name of its note. Where the link led is removed, and the search finds only the words that show.
 - **Its pictures stay out with it,** unless a note of the site uses them too.
 
@@ -200,9 +200,19 @@ A site that is built as a folder (**Written as**), or an archive that is unpacke
 
 The site loads a note, and the text to search in, through a frame that is not seen. A web server that forbids every page to be shown in a frame, with `X-Frame-Options: DENY` or `Content-Security-Policy: frame-ancestors 'none'`, keeps the notes from loading. GitHub Pages does not do that. On a server of your own, allow frames from the same origin: `SAMEORIGIN`, or `'self'`.
 
+## How a note is drawn
+
+**Obsidian draws the Markdown of a note,** as it does in reading view: paragraphs, lists, tables, quotes, and what a plugin draws for a block of code in its language, as a Mermaid diagram or the table of a query. What is Obsidian's own in a note, it draws in ways it does not promise to keep. So the build draws that itself, from what Obsidian says of the note, its metadata, and from the text of the note: links, embeds, tags, footnotes, callouts, tasks, formulas, and code with its colors. Each has the class names of the reading view, and looks as it does in Obsidian. What another plugin changes in these as Obsidian draws them is not in the site. Before 0.2.16, the site took all of a note as Obsidian drew it.
+
+- **Formulas are drawn by the plugin,** with the MathJax it carries, as SVG: they need no font, and look the same wherever the site is built. A formula is found where Obsidian finds one, and a `\newcommand` holds for the rest of its note and for the notes it embeds. The plugin is about 2 MB, most of it MathJax.
+- **A line break in a paragraph breaks the line,** as Obsidian shows it as it comes: **Strict line breaks**, under **Editor**, does not count. Before 0.2.16, the site followed it.
+- **An embed of a note in itself,** or in a note that it is embedded in, is a link to the note, and so is an embed more than five deep. Obsidian draws such an embed inside itself again, a few times over.
+- **A reference link to a note,** `[words][x]` with `[x]: Note.md`, leads to the note, as a link of Markdown to a note does.
+- **Callouts and the colors of code** can differ from Obsidian in small things.
+
 ## The look, and what is not of this plugin
 
-**The site has a look of its own,** written for it in `app/viewer.css`: light and dark, as the device of the reader is set. A build copies no style sheet of Obsidian, of a theme or of another plugin, and no font: a theme changes Obsidian, not the site. A CSS snippet goes in only when you name it (below). Obsidian draws the notes, as HTML, and the class names of its reading view stay on what it drew; the script of the site uses them, and the sheet of the site gives them their look.
+**The site has a look of its own,** written for it in `app/viewer.css`: light and dark, as the device of the reader is set. A build copies no style sheet of Obsidian, of a theme or of another plugin, and no font: a theme changes Obsidian, not the site. A CSS snippet goes in only when you name it (below). A note is drawn with the class names of the reading view of Obsidian (above): the script of the site uses them, and the sheet of the site gives them their look.
 
 **Every note is drawn 1100 pixels wide,** the width of a window on a computer, in every build: with the dialog or without it, on a computer or a phone, whatever the size of the window of Obsidian, and with no screen. What is drawn to fit the width of a note, as a diagram is, so comes out the same wherever the site is built. Before 0.2.12, a build from the dialog drew the notes as wide as Obsidian showed a note then.
 
@@ -223,7 +233,9 @@ The site loads a note, and the text to search in, through a frame that is not se
 
 - **Icons** of [Lucide](https://lucide.dev), as Obsidian has them (ISC License)
 - **The zoom buttons of diagrams** follow [Pele](https://github.com/obsidianmd/pele), which Obsidian draws Mermaid diagrams with (MIT License)
-- **Formulas:** the style sheet `app/math.css` and the fonts in `app/res/` that [MathJax](https://www.mathjax.org) made when Obsidian drew them (Apache License 2.0)
+- **Formulas:** the shapes of their signs, and the style sheet `app/math.css`, of [MathJax](https://www.mathjax.org), which the plugin carries and draws them with (Apache License 2.0)
+
+**The plugin itself,** `main.js`, carries MathJax, and [mhchemparser](https://github.com/mhchem/mhchemParser) for the chemistry of MathJax (`\ce`), both under the Apache License 2.0. Their notices are at the start of `main.js`.
 
 **vault-to-site is not made by Obsidian,** nor endorsed or supported by it. Obsidian is named here only to say what the plugin works with.
 
@@ -258,6 +270,7 @@ The site loads a note, and the text to search in, through a frame that is not se
 - **A file at a path of its own** was built with the saved settings in Obsidian 1.15.1 on a Mac: a PDF from a folder that a pattern keeps out, put at the top of a site of 149 real notes, and served from there by a web server.
 - **Taking in by path, and a value of a property as a regular expression**, were built with the saved settings in Obsidian 1.15.1 on a Mac, from a copy of a real vault of 244 notes. A pattern for paths took in the 41 notes it names with the pictures they use, and a pattern that leaves out won over it. A value between slashes gave the same site as the plain values it stands for, took a value in capital letters, and tried each item of a list. A pattern that is not valid stopped the run with its name, and nothing was written. The dialog was driven by script: it showed the count, the mark in the tree, the list in the step to look over, and it did not go on with a pattern that is not valid.
 - **Building on Linux** ran with the saved settings in Obsidian 1.15.1 on arm64, with no screen: 142 real notes as a folder, and small vaults made for what a build refuses: an archive and a folder that are not the plugin's, a file where an extra file is to go, settings that cannot be read.
+- **Notes drawn by the build** from 0.2.16 on. Obsidian 1.15.1 was asked, through what a plugin may use, where it finds formulas in about 100 short texts, and the build finds them there. A site of 193 real notes, with 1435 formulas, 137 blocks of code and 40 diagrams, was built in Obsidian 1.15.1 on a Mac with 0.2.15, which took what Obsidian drew, and with 0.2.16: every note had the same text to search and the same count of each part, from links to items of lists, and only the box around a diagram differed, which the site sets itself. A note made for it (callouts folded and not, a footnote referred to twice, formulas of every kind and one with a mistake, code in a list, embeds of a heading, a block and a picture, tasks, Strict line breaks on) was the same in both, apart from what this README says above. Open and locked, it was opened in Chromium and WebKit on a Mac: every formula was drawn, the callout folded and opened, each footnote and each way back led to its place, and code had its colors and its button.
 - **Not tried:** building in Obsidian on Windows, on an iPhone or an iPad, the output of plugins of others as Dataview, and moving the note aside with a finger on a real phone.
 
 ## Development
@@ -272,7 +285,7 @@ npm run build   # type check, then the main.js of a release
 ```
 
 - `src/select` decides what goes into a site. It knows nothing about Obsidian, so its tests run with plain Node.js.
-- `src/build` has Obsidian draw the notes and writes the site. The zip archive is written by `zip.ts`, without a library.
+- `src/build` draws the notes, with Obsidian and with the MathJax of `math.ts`, and writes the site. `source.ts` finds in the text of a note what the build draws itself; it knows nothing about Obsidian either. The zip archive is written by `zip.ts`, without a library.
 - `src/ui` holds the dialog.
 - `src/viewer` is the script of the site, which runs in the browser. It is built on its own and goes into `main.js` as text.
 - `src/lines.ts` counts the lines of a note. The build counts them for the search and the site for an address of lines, with the same code, so a line has the same number in both.

@@ -26,8 +26,17 @@ const viewer = await siteScript("src/viewer/main.ts");
 // The script of the documents of the data, which hands their content to the page (src/viewer/frame.ts)
 const frame = await siteScript("src/viewer/frame.ts");
 
+// What main.js carries that is not of the plugin: MathJax, which draws the formulas, with mhchemparser for its
+// chemistry (src/build/math.ts). esbuild keeps the notice of mhchemparser, not those of MathJax, whose files
+// do not mark them as such.
+const banner = `/*! vault-to-site carries MathJax 3.2.2 (https://www.mathjax.org), Copyright (c) 2009-2022 The MathJax Consortium,
+and mhchemparser 4.2.1 (https://github.com/mhchem/mhchemParser), Copyright (c) 2015-2023 Martin Hensel,
+both licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0),
+whose text is also in the app/LICENSES.txt that it writes into a site. */`;
+
 const context = await esbuild.context({
   entryPoints: ["src/main.ts"],
+  banner: { js: banner },
   outfile: "main.js",
   bundle: true,
   format: "cjs",

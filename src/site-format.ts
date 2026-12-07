@@ -15,6 +15,24 @@ export function titleOf(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
 }
 
+/**
+ * What a file is shown as, by its ending, as Obsidian shows it: a picture, a
+ * sound, a video or a PDF. Null for any other file, which is linked to.
+ */
+export function mediaKind(path: string): "image" | "audio" | "video" | "pdf" | null {
+  const ending = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+  if (["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"].includes(ending)) {
+    return "image";
+  }
+  if (["mp3", "wav", "m4a", "ogg", "flac", "3gp"].includes(ending)) {
+    return "audio";
+  }
+  if (["mp4", "webm", "ogv", "mov", "mkv"].includes(ending)) {
+    return "video";
+  }
+  return ending === "pdf" ? "pdf" : null;
+}
+
 /** A value of a property of a note */
 export type PropertyValue = string | number | boolean | null | PropertyValue[] | { [key: string]: PropertyValue };
 
@@ -104,9 +122,9 @@ export interface LockedSite {
 
 /** The path the list of a locked site is locked with */
 export const LOCKED_INDEX = "data/index.js";
-/** The style sheet of the formulas (MathJax), with the fonts of its signs next to it in `app/res/` */
+/** The style sheet of the formulas, which MathJax gives for the SVG it draws them as: the same in every site */
 export const MATH_STYLES = "app/math.css";
-/** Where a locked site has the style sheet of the formulas: a document of the data, as the signs it names say a little of them */
+/** Where a locked site has the style sheet of the formulas: a document of the data, locked as the notes are */
 export const LOCKED_STYLES = "data/c/0.html";
 /** The CSS snippets of the site, after its own style sheet, with the fonts written into them next to it in `app/res/` */
 export const SNIPPET_STYLES = "app/snippets.css";

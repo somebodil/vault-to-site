@@ -2,12 +2,13 @@
  * The look of the site: all of it is here, written for the site. No style
  * sheet of Obsidian, of a theme or of another plugin is copied into the site.
  * The other sheets a site has are that of the formulas (app/math.css), which
- * MathJax wrote when it drew them (app/LICENSES.txt), and the CSS snippets of
- * the vault that its settings name (app/snippets.css), after this one.
+ * MathJax gives for the SVG it draws them as (app/LICENSES.txt), and the CSS
+ * snippets of the vault that its settings name (app/snippets.css), after
+ * this one.
  *
  * The class names of the page are those of the reading view of Obsidian:
- * Obsidian drew the notes with them, and the script of the site uses them
- * for what it does (folding, outlines, search). They are names, not a look.
+ * the notes are drawn with them, and the script of the site uses them for
+ * what it does (folding, outlines, search). They are names, not a look.
  *
  * All of it is in the cascade layer `v2s`, after the layer `v2s-math` that
  * the build puts the sheet of the formulas in. A snippet is in no layer, and

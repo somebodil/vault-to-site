@@ -10,8 +10,9 @@ What this site is made of, and the licenses of the parts that are not the notes.
 3. The zoom controls of diagrams follow Pele (https://github.com/obsidianmd/pele),
    which drew the diagrams.
 
-4. Formulas: app/math.css and the fonts in app/res/ are of MathJax
-   (https://www.mathjax.org), which drew the formulas.
+4. Formulas: MathJax (https://www.mathjax.org), which the plugin carries,
+   drew them as SVG. The shapes of their signs, and app/math.css, are of
+   MathJax.
 
 ========================================================================
 1. vault-to-site
@@ -116,6 +117,8 @@ SOFTWARE.
 ========================================================================
 4. MathJax
 ========================================================================
+
+Copyright (c) 2009-2022 The MathJax Consortium
 
 Apache License
                            Version 2.0, January 2004

@@ -1,4 +1,4 @@
-import { readNoteAddress, titleOf, type PropertyEntry, type PropertyValue } from "../site-format.ts";
+import { mediaKind, readNoteAddress, titleOf, type PropertyEntry, type PropertyValue } from "../site-format.ts";
 import { readNote } from "../lines.ts";
 import { el, iconNodes, onPress } from "./dom.ts";
 
@@ -118,17 +118,17 @@ export async function copyText(text: string): Promise<void> {
 
 /** A file that is not a note: a picture, a sound, a film, a PDF, or a link to it */
 export function fileView(asset: string, path: string): HTMLElement {
-  const ending = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
-  if (["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"].includes(ending)) {
+  const kind = mediaKind(path);
+  if (kind === "image") {
     return el("div", { cls: "image-container" }, [el("img", { attr: { src: asset, alt: titleOf(path) } })]);
   }
-  if (["mp3", "wav", "m4a", "ogg", "flac", "3gp"].includes(ending)) {
+  if (kind === "audio") {
     return el("audio", { attr: { src: asset, controls: "" } });
   }
-  if (["mp4", "webm", "ogv", "mov", "mkv"].includes(ending)) {
+  if (kind === "video") {
     return el("video", { attr: { src: asset, controls: "" } });
   }
-  if (ending === "pdf") {
+  if (kind === "pdf") {
     // As a PDF embedded in a note: the page puts the link that opens it above the frame (dressPdfs)
     return el("div", { cls: "pdf-embed" }, [el("iframe", { cls: "v2s-pdf", attr: { src: asset, title: titleOf(path) } })]);
   }

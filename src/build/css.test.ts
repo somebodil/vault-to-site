@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { rewriteCss, splitRules, topRuleCount, withoutComments } from "./css.ts";
+import { rewriteCss, splitRules, withoutComments } from "./css.ts";
 
 describe("splitRules", () => {
   it("cuts a sheet into its rules and statements", () => {
@@ -30,7 +30,6 @@ describe("splitRules", () => {
     ]);
     // The rule is closed, so the sheet after it stays outside it
     assert.equal(rewriteCss(sheet), ".a\\[\\'\\'\\]::after{\n  --tw-content: '';\n  content: var(--tw-content);\n}\n.next{ a: b }\n.c\\{d{ e: f }\n");
-    assert.equal(topRuleCount(sheet), 3);
   });
 
   it("reads a block that is not closed to the end, and passes over an end without a start", () => {
@@ -68,12 +67,5 @@ describe("rewriteCss", () => {
     assert.equal(rewriteCss(`@import"https://fonts.example/a.css";@import'local.css'screen;a{b:c}`), "a{b:c}\n");
     // Not a rule that only starts with the same letters
     assert.equal(rewriteCss("@importurl(x.css);"), "@importurl(x.css);\n");
-  });
-});
-
-describe("topRuleCount", () => {
-  it("counts the rules at the top of a sheet", () => {
-    assert.equal(topRuleCount('@charset "utf-8"; a{b:c} @media print{d{e:f} g{h:i}} @import "x";'), 3);
-    assert.equal(topRuleCount(""), 0);
   });
 });
