@@ -16,6 +16,7 @@ import { watchPreviews } from "./preview.ts";
 import { closePrompt } from "./prompt.ts";
 import { openSettings } from "./settings.ts";
 import { createStore } from "./store.ts";
+import { readSideWidth, sideWidthOf } from "./side-width.ts";
 import { readTextSize, TEXT_SIZE, textSizeOf } from "./text-size.ts";
 import { watchSwipe, type Side } from "./swipe.ts";
 import { buildTree, homeNote, treeView } from "./tree.ts";
@@ -328,8 +329,93 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
   // What darkens the note while it is moved aside, and takes the touch that moves it back
   const scrim = el("div", { cls: "v2s-scrim" });
   main.appendChild(scrim);
-  const app = el("div", { cls: "v2s-app" }, [left, main, right]);
+  /** The edge of a side on a wide window, which the reader moves to make the side wider or narrower */
+  const sideHandle = (side: Side): HTMLElement =>
+    el("div", {
+      cls: `v2s-side-handle mod-${side}`,
+      attr: { role: "separator", "aria-orientation": "vertical", "aria-label": side === "left" ? "Resize the files" : "Resize the outline and backlinks", tabindex: "0" },
+    });
+  const leftHandle = sideHandle("left");
+  const rightHandle = sideHandle("right");
+  const app = el("div", { cls: "v2s-app" }, [left, leftHandle, main, rightHandle, right]);
   body.appendChild(app);
+
+  // ---- How wide the sides are on a wide window: as the reader moved their edges, kept by the browser ----
+  // The width is set on the side itself: a variable of the whole page would have the browser work out the
+  // styles of the note at every move. A window too narrow for it narrows the side (viewer.css), and a narrow
+  // window, where a side lies under the note, gives it a width of its own.
+  const paneOf = (side: Side): HTMLElement => (side === "left" ? left : right);
+  /** Gives a side a width, or its default for null */
+  const applyWidth = (side: Side, width: number | null): void => {
+    if (width === null) {
+      paneOf(side).style.removeProperty("--v2s-width");
+    } else {
+      paneOf(side).style.setProperty("--v2s-width", `${String(width)}px`);
+    }
+  };
+  const keepWidth = (side: Side, width: number | null): void => {
+    applyWidth(side, width);
+    kept.set(`${side}-width`, width === null ? "" : String(width));
+  };
+  const watchHandle = (handle: HTMLElement, side: Side): void => {
+    const widthNow = (): number => paneOf(side).getBoundingClientRect().width;
+    /** How far a move to the right widens the side: the right side grows to the left */
+    const sign = side === "left" ? 1 : -1;
+    handle.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) {
+        return;
+      }
+      // No words are chosen while the edge moves
+      event.preventDefault();
+      const from = event.clientX;
+      const start = widthNow();
+      let width = sideWidthOf(start, window.innerWidth);
+      let frame = 0;
+      handle.setPointerCapture(event.pointerId);
+      handle.classList.add("is-moving");
+      body.classList.add("v2s-resizing");
+      const move = (moved: PointerEvent): void => {
+        width = sideWidthOf(start + sign * (moved.clientX - from), window.innerWidth);
+        // Once a frame: the note is laid out again at each width
+        if (frame === 0) {
+          frame = window.requestAnimationFrame(() => {
+            frame = 0;
+            applyWidth(side, width);
+          });
+        }
+      };
+      const end = (): void => {
+        window.cancelAnimationFrame(frame);
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", end);
+        handle.removeEventListener("pointercancel", end);
+        handle.classList.remove("is-moving");
+        body.classList.remove("v2s-resizing");
+        if (width !== Math.round(start)) {
+          keepWidth(side, width);
+        }
+      };
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", end);
+      handle.addEventListener("pointercancel", end);
+    });
+    // A double click gives the side its width as it comes
+    handle.addEventListener("dblclick", () => keepWidth(side, null));
+    handle.addEventListener("keydown", (event) => {
+      const step = event.key === "ArrowLeft" ? -16 : event.key === "ArrowRight" ? 16 : 0;
+      if (step !== 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        keepWidth(side, sideWidthOf(widthNow() + sign * step, window.innerWidth));
+      }
+    });
+  };
+  for (const [handle, side] of [
+    [leftHandle, "left"],
+    [rightHandle, "right"],
+  ] as const) {
+    applyWidth(side, readSideWidth(kept.get(`${side}-width`)));
+    watchHandle(handle, side);
+  }
 
   // ---- The two sides: next to the note on a wide window, under it on a narrow one, where the note moves aside for them ----
   const narrow = window.matchMedia("(max-width: 750px)");
