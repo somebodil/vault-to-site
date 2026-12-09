@@ -1,5 +1,6 @@
 import { el, iconButton, onPress, openModal, setIcon } from "./dom.ts";
 import { ACTIONS, hotkeyOf, hotkeyText, isDefault, isInUse, sameHotkey, type Action, type Hotkey, type Hotkeys } from "./hotkeys.ts";
+import { TEXT_SIZE } from "./text-size.ts";
 
 export interface SettingsHost {
   icons: Record<string, string>;
@@ -12,12 +13,17 @@ export interface SettingsHost {
   /** True when a note is no wider than a line of readable length, as Obsidian has it */
   readable(): boolean;
   setReadable(on: boolean): void;
+  /** The size of the text of the notes, in pixels */
+  textSize(): number;
+  /** Sets the size of the text, or its default again for null */
+  setTextSize(size: number | null): void;
 }
 
 /**
  * The settings of the reader, in a dialog with the classes of the settings
- * of Obsidian: how wide a note is, and the keys that start what the site
- * does. The browser keeps them, for this reader only.
+ * of Obsidian: how large the text of a note is and how wide a note is, and
+ * the keys that start what the site does. The browser keeps them, for this
+ * reader only.
  */
 export function openSettings(host: SettingsHost): void {
   const { icons, isMac } = host;
@@ -124,6 +130,39 @@ export function openSettings(host: SettingsHost): void {
     ]);
   };
 
+  /** The size of the text, as the slider of Obsidian's Font size sets it, with the size it is at */
+  const textSizeRow = (): HTMLElement => {
+    const slider = el("input", {
+      cls: "slider",
+      attr: { type: "range", min: String(TEXT_SIZE.least), max: String(TEXT_SIZE.most), step: "1", "aria-label": "Font size" },
+    });
+    const value = el("span", { cls: "v2s-slider-value" });
+    const restore = iconButton(icons, "rotate-ccw", "Restore default", () => {
+      host.setTextSize(null);
+      show();
+    });
+    const show = (): void => {
+      const size = host.textSize();
+      slider.value = String(size);
+      // How far the slider is filled: the browsers the site is made for do not all draw that
+      slider.style.setProperty("--v2s-slider-at", String((size - TEXT_SIZE.least) / (TEXT_SIZE.most - TEXT_SIZE.least)));
+      value.textContent = `${String(size)}px`;
+      restore.classList.toggle("v2s-hidden", size === TEXT_SIZE.normal);
+    };
+    slider.addEventListener("input", () => {
+      host.setTextSize(Number(slider.value));
+      show();
+    });
+    show();
+    return el("div", { cls: "setting-item mod-slider" }, [
+      el("div", { cls: "setting-item-info" }, [
+        el("div", { cls: "setting-item-name", text: "Font size" }),
+        el("div", { cls: "setting-item-description", text: "The size of the text of the notes, in pixels." }),
+      ]),
+      el("div", { cls: "setting-item-control" }, [restore, value, slider]),
+    ]);
+  };
+
   const lockRow = (lock: () => void): HTMLElement => {
     const button = el("button", { text: "Lock" });
     button.addEventListener("click", lock);
@@ -145,6 +184,7 @@ export function openSettings(host: SettingsHost): void {
       el("div", { cls: "modal-title", text: "Settings" }),
       el("div", { cls: "modal-content vertical-tab-content" }, [
         heading("Display"),
+        textSizeRow(),
         toggle(
           "Readable line length",
           "Limit the width of a note, as the setting of Obsidian does. Off, a note is as wide as the window lets it be.",

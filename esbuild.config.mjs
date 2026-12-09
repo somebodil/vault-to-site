@@ -27,12 +27,14 @@ const viewer = await siteScript("src/viewer/main.ts");
 const frame = await siteScript("src/viewer/frame.ts");
 
 // What main.js carries that is not of the plugin: MathJax, which draws the formulas, with mhchemparser for its
-// chemistry (src/build/math.ts). esbuild keeps the notice of mhchemparser, not those of MathJax, whose files
-// do not mark them as such.
+// chemistry (src/build/math.ts), and the font of the site. esbuild keeps the notice of mhchemparser, not those
+// of MathJax, whose files do not mark them as such.
 const banner = `/*! vault-to-site carries MathJax 3.2.2 (https://www.mathjax.org), Copyright (c) 2009-2022 The MathJax Consortium,
 and mhchemparser 4.2.1 (https://github.com/mhchem/mhchemParser), Copyright (c) 2015-2023 Martin Hensel,
 both licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0),
-whose text is also in the app/LICENSES.txt that it writes into a site. */`;
+and the font Pretendard 1.3.9 (https://github.com/orioncactus/pretendard), Copyright (c) 2021 Kil Hyung-jin,
+with Reserved Font Name Pretendard, licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+Their texts are also in the app/LICENSES.txt that it writes into a site. */`;
 
 const context = await esbuild.context({
   entryPoints: ["src/main.ts"],
@@ -49,6 +51,8 @@ const context = await esbuild.context({
     VIEWER_CSS: JSON.stringify(readFileSync("src/viewer/viewer.css", "utf8")),
     // What the site is made of, with the licenses of the parts that are not the plugin's: app/LICENSES.txt
     LICENSES_TXT: JSON.stringify(readFileSync("src/viewer/LICENSES.txt", "utf8")),
+    // The font of the site, as its author gives it: written into a site as a file of its own (SITE_FONT)
+    SITE_FONT_WOFF2: JSON.stringify(readFileSync("src/viewer/fonts/PretendardVariable.woff2").toString("base64")),
   },
   minify: production,
   sourcemap: production ? false : "inline",

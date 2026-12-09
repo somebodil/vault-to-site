@@ -16,6 +16,7 @@ import { watchPreviews } from "./preview.ts";
 import { closePrompt } from "./prompt.ts";
 import { openSettings } from "./settings.ts";
 import { createStore } from "./store.ts";
+import { readTextSize, TEXT_SIZE, textSizeOf } from "./text-size.ts";
 import { watchSwipe, type Side } from "./swipe.ts";
 import { buildTree, homeNote, treeView } from "./tree.ts";
 import { zoomDiagrams } from "./zoom.ts";
@@ -196,7 +197,17 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
   /** True while the address is changing to lines the reader chose by their numbers */
   let picked = false;
 
-  // ---- What the reader sets, kept by the browser: how wide a note is, and the keys ----
+  // ---- What the reader sets, kept by the browser: how large the text is, how wide a note is, and the keys ----
+  // The text is as large as in an Obsidian that is set as it comes, until the reader sets another size
+  let textSize = readTextSize(kept.get("text-size"));
+  const applyTextSize = (): void => {
+    if (textSize === TEXT_SIZE.normal) {
+      body.style.removeProperty("--v2s-text-size");
+    } else {
+      body.style.setProperty("--v2s-text-size", `${String(textSize)}px`);
+    }
+  };
+  applyTextSize();
   // A note is as wide as the window lets it be until the reader limits it, whatever Obsidian had
   let isReadable = kept.get("readable") === "1";
   scroller.classList.toggle("is-readable-line-width", isReadable);
@@ -210,6 +221,13 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
       kept.set("hotkeys", writeHotkeys(hotkeys, isMac));
     },
     lock: locked === null ? null : lockAgain,
+    textSize: () => textSize,
+    setTextSize(size: number | null) {
+      textSize = size === null ? TEXT_SIZE.normal : textSizeOf(size);
+      kept.set("text-size", String(textSize));
+      // The numbers of the lines follow the note: they are put again when it changes its height (line-view.ts)
+      applyTextSize();
+    },
     readable: () => isReadable,
     setReadable(on: boolean) {
       isReadable = on;

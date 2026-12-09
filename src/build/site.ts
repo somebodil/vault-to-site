@@ -1,6 +1,6 @@
 import { type App, getIcon, loadPrism, normalizePath, parseLinktext, Platform, TFile } from "obsidian";
 import { signatureOf } from "../select/choose.ts";
-import { canLock, isSalt, keyedName, lock, LOCK_ROUNDS, lockKeys, lockText, masterKey, newSalt, passwordProblem, toBase64 } from "../lock.ts";
+import { canLock, fromBase64, isSalt, keyedName, lock, LOCK_ROUNDS, lockKeys, lockText, masterKey, newSalt, passwordProblem, toBase64 } from "../lock.ts";
 import { placeOf, type Settings } from "../settings.ts";
 import {
   dataDocument,
@@ -17,6 +17,7 @@ import {
   type PropertyValue,
   type SearchPart,
   SNIPPET_STYLES,
+  SITE_FONT,
   type SiteIndex,
 } from "../site-format.ts";
 import { layOutFiles, OWN_PATH } from "./files.ts";
@@ -35,6 +36,8 @@ import { severalAtATime } from "./workers.ts";
 declare const VIEWER_JS: string;
 declare const VIEWER_CSS: string;
 declare const LICENSES_TXT: string;
+/** The font of the site (SITE_FONT), as base64 */
+declare const SITE_FONT_WOFF2: string;
 declare const FRAME_JS: string;
 
 /** Called as the build goes on: how much is done, of how much, and what is being worked on */
@@ -408,6 +411,8 @@ async function build(
       await output.text("data/index.js", `__site.locked(${JSON.stringify(locked)});\n`);
     }
     await output.text("app/viewer.css", VIEWER_CSS);
+    // Not locked, as the sheet that names it: it holds nothing of the notes
+    await output.binary(SITE_FONT, fromBase64(SITE_FONT_WOFF2).buffer);
     await output.text("app/LICENSES.txt", LICENSES_TXT);
     await output.text("app/viewer.js", VIEWER_JS);
     await output.text("app/frame.js", FRAME_JS);

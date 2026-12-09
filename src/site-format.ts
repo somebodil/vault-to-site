@@ -128,6 +128,8 @@ export interface LockedSite {
 
 /** The path the list of a locked site is locked with */
 export const LOCKED_INDEX = "data/index.js";
+/** The font of the site, Pretendard, which the plugin carries: viewer.css names it by where it is from that sheet */
+export const SITE_FONT = "app/fonts/PretendardVariable.woff2";
 /** The style sheet of the formulas, which MathJax gives for the SVG it draws them as: the same in every site */
 export const MATH_STYLES = "app/math.css";
 /** Where a locked site has the style sheet of the formulas: a document of the data, locked as the notes are */

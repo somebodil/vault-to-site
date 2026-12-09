@@ -22,6 +22,20 @@
 
 @layer v2s {
 
+/*
+ * The font of the site: Pretendard, as its author gives it, with its
+ * license in app/LICENSES.txt. One file holds every weight. Until it has
+ * arrived the text is shown in the font of the device, and the browser
+ * keeps it for the next visit.
+ */
+@font-face {
+  font-family: "Pretendard Variable";
+  src: url("fonts/PretendardVariable.woff2") format("woff2");
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ---- Colors and type, light and dark ---- */
 
 .theme-light {
@@ -138,8 +152,8 @@
  */
 .theme-light,
 .theme-dark {
-  --v2s-font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard Variable", Pretendard, system-ui, "Segoe UI", "Noto Sans KR", "Malgun Gothic", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --v2s-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, D2Coding, "Liberation Mono", monospace;
+  --v2s-font: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", system-ui, "Segoe UI", "Noto Sans KR", "Malgun Gothic", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --v2s-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, D2Coding, "Liberation Mono", "Pretendard Variable", monospace;
   --v2s-header: 52px;
   --pele-bg: var(--v2s-bg);
   --pele-fg: var(--v2s-text);
@@ -241,13 +255,17 @@
 }
 
 body {
+  /* The size of the text of a note: the script sets the one the reader chooses (settings.ts) */
+  --v2s-text-size: 16px;
+  /* The room after a paragraph, a list or a block of code */
+  --v2s-p-spacing: var(--v2s-text-size);
   --font-text: var(--v2s-font);
   --font-interface: var(--v2s-font);
   --font-monospace: var(--v2s-mono);
-  --font-text-size: 17px;
+  --font-text-size: var(--v2s-text-size);
   --font-ui-small: 13px;
   --font-ui-smaller: 12px;
-  --line-height-normal: 1.65;
+  --line-height-normal: 1.5;
   --line-height-tight: 1.3;
   --file-line-width: 720px;
   --radius-s: 4px;
@@ -256,7 +274,7 @@ body {
 }
 
 .v2s-popover {
-  --font-text-size: 15px;
+  --font-text-size: calc(var(--v2s-text-size) * 0.9375);
 }
 
 /* Before the script has said which: as the device is set */
@@ -692,25 +710,30 @@ body.v2s {
 
 /* ---- The text of a note ---- */
 
+/*
+ * The sizes of the text are the numbers of an Obsidian that is set as it
+ * comes: the size the reader sets (16 pixels until then), a line half as
+ * high again, the room of a paragraph as high as a letter, and headings in
+ * the same proportions to the text, as heavy.
+ */
 .v2s .markdown-rendered {
   color: var(--v2s-text);
-  font-size: 17px;
-  line-height: 1.65;
+  font-size: var(--v2s-text-size);
+  line-height: 1.5;
   overflow-wrap: break-word;
   tab-size: 4;
 }
 
 .v2s-popover .markdown-rendered {
-  font-size: 15px;
+  font-size: calc(var(--v2s-text-size) * 0.9375);
 }
 
 /* The name of the note above its text, as an Obsidian that is set as it comes shows it */
 .v2s .inline-title {
-  margin: 0 0 0.45em;
-  font-size: 2em;
+  margin: 0 0 0.5em;
+  font-size: 1.618em;
   font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
@@ -719,7 +742,7 @@ body.v2s {
 }
 
 .v2s .markdown-rendered p {
-  margin: 0 0 0.85em;
+  margin: 0 0 var(--v2s-p-spacing);
 }
 
 .v2s .markdown-rendered h1,
@@ -729,40 +752,51 @@ body.v2s {
 .v2s .markdown-rendered h5,
 .v2s .markdown-rendered h6 {
   position: relative;
-  margin: 1.5em 0 0.5em;
+  margin-block: var(--v2s-p-spacing);
   color: var(--v2s-text);
-  font-weight: 650;
-  letter-spacing: -0.012em;
-  line-height: 1.28;
+  font-weight: 600;
+  line-height: var(--v2s-heading-line);
+}
+
+/* A heading after text, a list, a table or code stands further from it */
+.v2s .markdown-rendered :is(.el-p, .el-pre, .el-table, .el-ul, .el-ol, .el-blockquote) + div > :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: calc(var(--v2s-p-spacing) * 2.5);
 }
 
 .v2s .markdown-rendered h1 {
-  font-size: 1.75em;
+  --v2s-heading-line: 1.2;
+  font-size: 1.618em;
   font-weight: 700;
-  letter-spacing: -0.022em;
 }
 
 .v2s .markdown-rendered h2 {
-  font-size: 1.42em;
-  font-weight: 700;
-  letter-spacing: -0.018em;
+  --v2s-heading-line: 1.2;
+  font-size: 1.462em;
+  font-weight: 680;
 }
 
 .v2s .markdown-rendered h3 {
-  font-size: 1.2em;
+  --v2s-heading-line: 1.3;
+  font-size: 1.318em;
+  font-weight: 660;
 }
 
 .v2s .markdown-rendered h4 {
-  font-size: 1.05em;
+  --v2s-heading-line: 1.4;
+  font-size: 1.188em;
+  font-weight: 640;
 }
 
 .v2s .markdown-rendered h5 {
-  font-size: 1em;
+  --v2s-heading-line: 1.5;
+  font-size: 1.076em;
+  font-weight: 620;
 }
 
 .v2s .markdown-rendered h6 {
+  --v2s-heading-line: 1.5;
   color: var(--v2s-text-2);
-  font-size: 0.92em;
+  font-size: 1em;
 }
 
 /* Nothing above the first block of a note, nor below the last one of a box */
@@ -772,7 +806,7 @@ body.v2s {
 }
 
 .v2s .markdown-rendered strong {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .v2s .markdown-rendered a,
@@ -834,7 +868,7 @@ body.v2s {
 }
 
 .v2s .markdown-rendered blockquote {
-  margin: 0 0 0.85em;
+  margin: 0 0 var(--v2s-p-spacing);
   padding: 0.1em 0 0.1em 1em;
   border-inline-start: 3px solid var(--v2s-fill-strong);
   color: var(--v2s-text-2);
@@ -871,18 +905,18 @@ body.v2s {
 
 .v2s .markdown-rendered ul,
 .v2s .markdown-rendered ol {
-  margin: 0 0 0.85em;
+  margin: 0 0 var(--v2s-p-spacing);
   padding-inline-start: 1.6em;
 }
 
 .v2s .markdown-rendered li {
   position: relative;
-  margin-block: 0.2em;
+  padding-block: 0.075em;
 }
 
 .v2s .markdown-rendered li > ul,
 .v2s .markdown-rendered li > ol {
-  margin: 0.2em 0 0;
+  margin: 0;
 }
 
 .v2s .markdown-rendered li > p {
@@ -966,12 +1000,12 @@ body.v2s {
 }
 
 .v2s .markdown-rendered .heading-collapse-indicator {
-  top: calc(0.64em - 10px);
+  top: calc(var(--v2s-heading-line) * 0.5em - 10px);
   inset-inline-start: -24px;
 }
 
 .v2s .markdown-rendered .list-collapse-indicator {
-  top: calc(0.82em - 10px);
+  top: calc(0.825em - 10px);
   inset-inline-start: calc(-1.6em - 16px);
 }
 
@@ -1032,16 +1066,16 @@ body.v2s {
   padding: 0.12em 0.38em;
   border-radius: 6px;
   background-color: var(--v2s-fill);
-  font-size: 0.86em;
+  font-size: 0.875em;
 }
 
 .v2s .markdown-rendered pre {
   position: relative;
-  margin: 0 0 1em;
+  margin: 0 0 var(--v2s-p-spacing);
   padding: 14px 18px;
   border-radius: 12px;
   background-color: var(--v2s-code-bg);
-  font-size: 14px;
+  font-size: 0.875em;
   line-height: 1.55;
   overflow-x: auto;
 }
@@ -1374,7 +1408,8 @@ body.v2s {
   padding: 4px 6px 6px;
   border-radius: 12px;
   background-color: var(--v2s-fill-soft);
-  font-size: 14px;
+  /* 14 pixels by the text as it comes, and larger or smaller with it, as in Obsidian */
+  font-size: calc(var(--v2s-text-size) * 0.875);
   line-height: 1.45;
 }
 
@@ -1859,6 +1894,83 @@ video.v2s-left-out {
 
 .v2s .checkbox-container.is-enabled::after {
   transform: translateX(20px);
+}
+
+/* A slider, filled up to its thumb, with the value it is at before it (settings.ts) */
+.v2s-settings .slider {
+  --v2s-slider-at: 0.3;
+  --v2s-thumb: 22px;
+  width: 140px;
+  height: var(--v2s-thumb);
+  margin: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.v2s-settings .slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--v2s-accent) calc(var(--v2s-thumb) / 2 + (100% - var(--v2s-thumb)) * var(--v2s-slider-at)),
+    var(--v2s-fill-strong) 0
+  );
+}
+
+.v2s-settings .slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background-color: var(--v2s-fill-strong);
+}
+
+.v2s-settings .slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background-color: var(--v2s-accent);
+}
+
+.v2s-settings .slider::-webkit-slider-thumb {
+  width: var(--v2s-thumb);
+  height: var(--v2s-thumb);
+  margin-top: calc(2px - var(--v2s-thumb) / 2);
+  border-radius: 50%;
+  background-color: #ffffff;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.2),
+    0 0 0 0.5px rgba(0, 0, 0, 0.12);
+  appearance: none;
+}
+
+.v2s-settings .slider::-moz-range-thumb {
+  width: var(--v2s-thumb);
+  height: var(--v2s-thumb);
+  border: 0;
+  border-radius: 50%;
+  background-color: #ffffff;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.2),
+    0 0 0 0.5px rgba(0, 0, 0, 0.12);
+}
+
+.v2s-settings .slider:focus-visible {
+  border-radius: 999px;
+  outline: 2px solid var(--v2s-accent);
+  outline-offset: 2px;
+}
+
+.v2s-settings .v2s-slider-value {
+  min-width: 3em;
+  margin-inline-end: 6px;
+  color: var(--v2s-text-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.v2s-settings .v2s-hidden {
+  display: none;
 }
 
 /* The keys of a command */
@@ -2358,12 +2470,13 @@ video.v2s-left-out {
     padding-top: 24px;
   }
 
-  .v2s .markdown-rendered .heading-collapse-indicator {
-    inset-inline-start: -21px;
+  /* The slider keeps to the line of its value */
+  .v2s-settings .slider {
+    width: 100px;
   }
 
-  .v2s .inline-title {
-    font-size: 1.8em;
+  .v2s .markdown-rendered .heading-collapse-indicator {
+    inset-inline-start: -21px;
   }
 
   .v2s-main .view-header-title-parent {
