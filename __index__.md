@@ -8,7 +8,7 @@ vault-to-site에서 AI가 지킬 것과 목록. 사람이 읽는 설명: `README
 
 - 고치기 전: `COMPATIBILITY.md` (버전 표, 지키는 방법, Obsidian이 보장하지 않는 것에 기대는 자리와 없을 때의 동작).
 - 코드: 버전 번호가 아니라 그 기능이 있는지(어떤 모양인지)로 가름. 보장되지 않는 것을 새로 쓰면 없을 때의 물러선 모양을 넣고 `COMPATIBILITY.md`의 표와 그 시험(`test/e2e.ts`)에 더함.
-- 커밋 전: `npm run check`, `npm run build` 뒤 `npm run e2e`를 테스트가 도는 가장 옛 버전(`COMPATIBILITY.md`. 1.12.7)과 `latest`로 (`OBSIDIAN_VERSION=<버전>`, Linux에서 돎, 한 번에 약 15초).
+- 커밋 전: `npm run check`, `npm run build` 뒤 `npm run e2e`를 테스트가 도는 가장 옛 버전(`COMPATIBILITY.md`. 1.12.7)과 `latest`로 (`OBSIDIAN_VERSION=<버전>`, Linux에서 돎).
     - 다른 Obsidian이 함께 돌면 시간에 기댄 테스트가 떨어질 수 있음: 혼자 돌 때 다시 실행해 판단.
 - push한 뒤: GitHub Actions 확인 (`gh run list`). 매주 최신 Obsidian으로 도는 실행이 실패해 있으면 알리고 고침.
 - 최신 Obsidian에서 깨지면: 옛 버전과 새 버전 모두 통과하게 고침. 테스트에서 버전이나 시험할 글을 빼서 통과시키지 않음 (일부러 남기는 차이: `test/cases.json`의 `differs`에 이유와 함께).
