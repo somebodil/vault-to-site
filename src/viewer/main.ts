@@ -1,6 +1,7 @@
 import { noteLines } from "../lines.ts";
 import type { LockKeys } from "../lock.ts";
 import { fileAddress, lineAddress, type NotePlace, readNoteAddress, type SiteGlobal, type SiteIndex, titleOf } from "../site-format.ts";
+import { isAppleDevice } from "./apple.ts";
 import { chosenTheme, el, iconButton, kept, loadData, openModal, setIcon } from "./dom.ts";
 import { createFind } from "./find-in-files.ts";
 import { addFolding, foldCallout, openCallouts, unfoldFor } from "./fold.ts";
@@ -89,7 +90,7 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
 
   /** The id of the note that is shown, or empty */
   let current = "";
-  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+  const isMac = isAppleDevice();
 
   // ---- What is worked out once for the whole site ----
   const root = buildTree(index);

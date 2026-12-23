@@ -15,10 +15,10 @@ export default defineConfig([
   },
   {
     // The script of the site runs in a plain browser, where nothing of Obsidian exists: no popout
-    // windows, no `activeDocument`, no `createEl`, no `instanceOf`, no `Platform`. These rules ask for them.
+    // windows, no `activeDocument`, no `createEl`, no `instanceOf`. These rules ask for them. The review of the
+    // community directory runs them all the same, and tells of them as warnings.
     files: ["src/viewer/**"],
     rules: {
-      "obsidianmd/platform": "off",
       "obsidianmd/prefer-active-doc": "off",
       "obsidianmd/prefer-create-el": "off",
       "obsidianmd/prefer-instanceof": "off",
