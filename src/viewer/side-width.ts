@@ -5,7 +5,7 @@
  */
 export const SIDE_WIDTH = { least: 200, normal: 272, most: 600 } as const;
 /** The part of the window a side may take at most, so that the note keeps room between them: as in viewer.css */
-export const SIDE_SHARE = 0.4;
+const SIDE_SHARE = 0.4;
 
 /** A width the reader may give a side in a window of this width: a whole number of pixels, from the least to the most */
 export function sideWidthOf(width: number, windowWidth: number): number {

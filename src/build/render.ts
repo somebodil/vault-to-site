@@ -619,7 +619,7 @@ function putBackWritten(host: HTMLElement, pieces: Piece[]): void {
         if (piece?.kind !== "link") {
           return whole;
         }
-        return inLink !== undefined && piece.written.startsWith("[[") ? piece.written : whole.replace(LINK_BASE + number, piece.written);
+        return inLink !== undefined && piece.written.startsWith("[[") ? piece.written : whole.replace(LINK_BASE + number, () => piece.written);
       });
     }
   }

@@ -32,7 +32,6 @@ function fold(text: string): string {
   return text.normalize("NFC").toLowerCase().replace(/[^\S\n]+/g, " ");
 }
 
-
 /** A letter or digit of the Latin script: where a name ends with one and another one follows, that is a longer word and another word */
 const LATIN = /[0-9a-z\u00c0-\u024f]/i;
 
@@ -87,13 +86,13 @@ export function mentionFinder(keptOut: readonly string[]): MentionFinder {
   const lengths = [...new Set([...byFirstWord.keys()].map((word) => word.length))].sort((a, b) => a - b);
   const shown = new Map<string, Set<string>>();
 
-  /** Goes through a text and gives the notes whose name stands in it to `hit`. `hit` ends the walk by answering true. */
+  /** Goes through a text and gives the notes whose name stands in it to `hit` */
   const scan = (pageText: string, hit: (paths: readonly string[]) => void): void => {
     if (byFirstWord.size === 0) {
       return;
     }
     const text = fold(pageText);
-    // The one pattern, from the start of this text: a walk is done in one go, and one that `hit` ended has left it in the middle
+    // The one pattern, from the start of this text
     WORD.lastIndex = 0;
     for (let word = WORD.exec(text); word !== null; word = WORD.exec(text)) {
       for (const length of lengths) {

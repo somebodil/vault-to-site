@@ -16,6 +16,8 @@
  *    itself, and two blocks that a plugin draws, one on a canvas and one
  *    that never comes. Each part must be in the site as the build draws it:
  *    what Obsidian does not promise (COMPATIBILITY.md) is still there.
+ * 3. A locked site is built of one note, with settings that are written
+ *    right before and have no salt: the build makes one and saves it.
  */
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -26,7 +28,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, describe, it } from "node:test";
 import esbuild from "esbuild";
-import type { FileEntry, NotePage, SiteIndex } from "../src/site-format.ts";
+import { lockKeys, masterKey, unlockText } from "../src/lock.ts";
+import { type FileEntry, LOCKED_INDEX, type LockedSite, type NotePage, type SiteIndex } from "../src/site-format.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OWPR = join(ROOT, "node_modules", "ow-plugin-runner", "bin", "owpr.js");
@@ -69,6 +72,9 @@ const NOTES: Record<string, string> = {
     "",
   ].join("\n"),
 };
+
+/** The settings of the locked site */
+const LOCKED = { ticks: { on: ["Code.md"], off: [] }, format: "folder", folder: "_locked", password: "a password of the tests" };
 
 /** A CSS snippet of the vault, where Obsidian keeps snippets: the build asks Obsidian where that is, which Obsidian does not promise */
 const SNIPPET = ".v2s-probe-snippet { color: rebeccapurple; }\n";
@@ -119,6 +125,8 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
   let differs: Record<string, string>;
   /** The CSS snippets of the site, as it has them in `app/snippets.css` */
   let snippets = "";
+  /** The list of the locked site, as it has it in `data/index.js` */
+  let lockedIndex = "";
   const pageOf = new Map<string, NotePage>();
 
   before(async () => {
@@ -150,12 +158,15 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
     const settings = join(work, "settings.json");
     await writeFile(settings, JSON.stringify({ ticks: { on: [""] }, format: "folder", folder: "_site", snippets: "*" }));
     const args = join(work, "args.json");
-    await writeFile(args, JSON.stringify({ cases }));
+    await writeFile(args, JSON.stringify({ cases, locked: LOCKED }));
     // The probe first, so that its blocks are there when the site is built
     result = await owpr([
       ...["--vault", vault, "--trust", "--json", "--obsidian-version", VERSION, "--args-file", args, "--settings", `vault-to-site=${settings}`],
-      ...["--run", probe, "v2sProbe.draw", "--run", ROOT, "vaultToSite.buildSaved", "--run", probe, "v2sProbe.canvasPicture"],
+      ...["--run", probe, "v2sProbe.draw", "--run", ROOT, "vaultToSite.buildSaved", "--run", probe, "v2sProbe.canvasPicture", "--run", probe, "v2sProbe.buildRightAfterWriting"],
     ]);
+    if (existsSync(join(vault, "_locked", "data", "index.js"))) {
+      lockedIndex = await readFile(join(vault, "_locked", "data", "index.js"), "utf8");
+    }
     const site = join(vault, "_site");
     if (existsSync(join(site, "app", "snippets.css"))) {
       snippets = await readFile(join(site, "app", "snippets.css"), "utf8");
@@ -273,6 +284,16 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
     const picture = Object.values(index.files).find((file: FileEntry) => file.p === "picture.svg");
     assert.ok(picture !== undefined, "the picture is in the site");
     assert.equal((links.match(new RegExp(`<img[^>]* src="${picture.a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`, "g")) ?? []).length, 2, "the embed and the picture of HTML");
+  });
+
+  it("locks a site, and saves the salt it made next to the settings the file had", async () => {
+    const saved = result.calls[3]?.result as typeof LOCKED & { salt: string };
+    assert.deepEqual({ ticks: saved.ticks, format: saved.format, folder: saved.folder, password: saved.password }, LOCKED);
+    const site = JSON.parse(lockedIndex.slice(lockedIndex.indexOf("{"), lockedIndex.lastIndexOf("}") + 1)) as LockedSite;
+    assert.equal(site.salt, saved.salt);
+    const keys = await lockKeys(await masterKey(LOCKED.password, site.salt, site.rounds));
+    const opened = JSON.parse(await unlockText(keys, LOCKED_INDEX, site.index)) as SiteIndex;
+    assert.deepEqual(Object.values(opened.notes).map((note) => note.p), ["Code.md"]);
   });
 
   it("leaves nothing of its own work in a note", () => {
