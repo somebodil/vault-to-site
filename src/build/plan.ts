@@ -1,8 +1,8 @@
 import { type App, normalizePath } from "obsidian";
 import { choose, type Choice, type VaultFile } from "../select/choose.ts";
-import { parseExcludeRules } from "../select/exclude.ts";
+import { parseExcludeRules, pathMatcher } from "../select/exclude.ts";
 import { planExtra, type KindOfPath } from "../select/extra.ts";
-import { parsePropertyRules, propertyProblems } from "../select/properties.ts";
+import { parsePropertyRules, propertyMatcher, propertyProblems } from "../select/properties.ts";
 import { isAtOrUnder } from "../select/ticks.ts";
 import { placeOf, type Settings } from "../settings.ts";
 import { SITE_NAMES } from "./output.ts";
@@ -46,6 +46,13 @@ export function readVault(app: App, settings: Settings): VaultFile[] {
   return files;
 }
 
+/** Tells of a note, by its path, if the reader of the site can save it as a PDF */
+export function pdfRule(app: App, settings: Settings): (path: string) => boolean {
+  const isNamed = pathMatcher(parseExcludeRules(settings.pdf));
+  const isMarked = propertyMatcher(parsePropertyRules(settings.pdfProperties));
+  return (path) => isNamed(path) || isMarked(app.metadataCache.getCache(path)?.frontmatter) !== null;
+}
+
 /**
  * What a build with these settings would hold.
  *
@@ -59,6 +66,7 @@ export function readVault(app: App, settings: Settings): VaultFile[] {
 export function planSite(app: App, settings: Settings, files: readonly VaultFile[] = readVault(app, settings)): { choice: Choice; invalid: string[] } {
   const exclude = parseExcludeRules(settings.exclude);
   const include = parseExcludeRules(settings.include);
+  const pdf = parseExcludeRules(settings.pdf);
   const choice = choose(files, {
     ticks: settings.ticks,
     exclude,
@@ -67,9 +75,10 @@ export function planSite(app: App, settings: Settings, files: readonly VaultFile
     only: parsePropertyRules(settings.only),
   });
   const invalid = [
-    ...[...exclude.invalid, ...include.invalid].map((pattern) => `The pattern "${pattern}" is not a valid regular expression.`),
+    ...[...exclude.invalid, ...include.invalid, ...pdf.invalid].map((pattern) => `The pattern "${pattern}" is not a valid regular expression.`),
     ...propertyProblems(settings.properties),
     ...propertyProblems(settings.only),
+    ...propertyProblems(settings.pdfProperties),
   ];
   if (settings.extra.trim() !== "") {
     // What a build writes is not among the files, so a site of an earlier build cannot be named

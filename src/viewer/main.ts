@@ -12,10 +12,11 @@ import { ACTIONS, defaultsOf, hotkeyOf, isTyped, readHotkeys, sameHotkey, writeH
 import { lineView } from "./line-view.ts";
 import { lockAgain, lockedData, lockedFiles, openLocked } from "./lock.ts";
 import { outlineView } from "./outline.ts";
-import { classesOf, copyText, fileView, findHeading, noteBlocks, noteClassSetter, noteNodes, noteOfAddress, propertiesView, sameAddress } from "./note.ts";
+import { classesOf, copyText, fileView, findHeading, noteBlocks, noteClassSetter, noteNodes, noteOfAddress, propertiesView, sameAddress, savedAddress } from "./note.ts";
 import { watchPreviews } from "./preview.ts";
 import { closePrompt } from "./prompt.ts";
 import { openSettings } from "./settings.ts";
+import { pdfButton } from "./pdf.ts";
 import { createStore } from "./store.ts";
 import { readSideWidth, sideWidthOf } from "./side-width.ts";
 import { readTextSize, TEXT_SIZE, textSizeOf } from "./text-size.ts";
@@ -98,7 +99,7 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
   const firstId = homeNote(root, index) ?? "";
   // The note of the address is asked for now, before the frame and the rows of the files are made: it is on
   // its way while they are. It is shown at the end, when everything it is shown with is there.
-  const opening = noteOfAddress(window.location.hash, firstId);
+  const opening = noteOfAddress(savedAddress(window.location.hash) ?? window.location.hash, firstId);
   if (index.notes[opening] !== undefined) {
     void store.note(opening);
   }
@@ -302,6 +303,12 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
     whole.show(Object.keys(index.notes), current === "" ? null : current);
   };
 
+  const pdf = pdfButton({
+    index,
+    locked,
+    note: store.note,
+    hidesProperties: () => sizer.querySelector(".mod-header > .metadata-container")?.classList.contains("is-collapsed") === true,
+  });
   const left = el("div", { cls: "v2s-left" }, [
     el("div", { cls: "v2s-left-top" }, [el("div", { cls: "v2s-vault-name", text: index.name }), iconButton(icons, "file-search", "Go to file", goToFile.open), themeButton]),
     tree.el,
@@ -320,6 +327,7 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
       iconButton(icons, "sidebar-left", "Files", () => toggle("left")),
       el("div", { cls: "view-header-title-container mod-at-start" }, [titleParent, title]),
       el("div", { cls: "view-actions" }, [
+        pdf.el,
         iconButton(icons, "search", "Find in files", () => find.open()),
         iconButton(icons, "git-fork", "Graph of the site", openGraph),
         iconButton(icons, "sidebar-right", "Outline and backlinks", () => toggle("right")),
@@ -644,6 +652,7 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
     sizer.replaceChildren(...parts);
     setNoteClasses(classes);
     current = id;
+    pdf.show(id);
     dress(sizer, canFold("lists"));
     if (canFold("headings")) {
       addFolding(sizer, triangle);
@@ -657,6 +666,7 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
   /** Shows what is said in place of a note: nothing of the note before is left standing, as if it were this one */
   const showNone = (said: Node[]): void => {
     current = "";
+    pdf.show("");
     sizer.replaceChildren(el("div", { cls: "v2s-empty" }, said));
     setNoteClasses([]);
     lines.set([]);
@@ -848,10 +858,22 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
     if (window.location.hash.length > 1 && !window.location.hash.startsWith("#/") && current !== "") {
       return;
     }
+    const saved = savedAddress(window.location.hash);
+    if (saved !== null) {
+      // Asked for once: the page that is loaded again, or come back to, shows the note and saves nothing
+      window.history.replaceState(window.history.state, "", saved);
+    }
     const place = readNoteAddress(window.location.hash);
     const isPicked = picked;
     picked = false;
-    void show({ ...place, id: place.id !== "" ? place.id : firstId }, isPicked);
+    const shown = show({ ...place, id: place.id !== "" ? place.id : firstId }, isPicked);
+    if (saved !== null) {
+      void shown.then(() => {
+        if (current === place.id) {
+          pdf.save();
+        }
+      });
+    }
   };
   window.addEventListener("hashchange", route);
   route();

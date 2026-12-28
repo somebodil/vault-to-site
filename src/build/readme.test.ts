@@ -17,4 +17,11 @@ describe("siteReadme", () => {
     assert.match(text, /give the password/);
     assert.doesNotMatch(text, /everyone who has the address can read/);
   });
+
+  it("names what makes a PDF only where the site has it, and says of a locked site that the PDF is not locked", () => {
+    assert.doesNotMatch(siteReadme("My notes"), /pdf/i);
+    assert.match(siteReadme("My notes", false, true), /\napp\/ .*\napp\/pdf\* .*\ndata\/ /);
+    assert.doesNotMatch(siteReadme("My notes", false, true), /PDF is not locked/);
+    assert.match(siteReadme("", true, true), /The PDF is not locked\./);
+  });
 });

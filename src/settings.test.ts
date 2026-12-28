@@ -42,6 +42,11 @@ describe("readSettings", () => {
     assert.equal(DEFAULT_SETTINGS.snippets, "");
   });
 
+  it("gives every note as a PDF unless it is told which, or none", () => {
+    assert.deepEqual([readSettings({}).pdf, readSettings({}).pdfProperties], [".", ""]);
+    assert.deepEqual([readSettings({ pdf: "", pdfProperties: "pdf: true" }).pdf, readSettings({ pdf: "", pdfProperties: "pdf: true" }).pdfProperties], ["", "pdf: true"]);
+  });
+
   it("keeps an empty list of property rules: no rule is a choice", () => {
     assert.equal(readSettings({ properties: "" }).properties, "");
   });
@@ -60,14 +65,14 @@ describe("givenProblems", () => {
 
   it("names a key that is not a setting", () => {
     assert.deepEqual(givenProblems({ exlude: "^Private/", ticks: { on: [""] } }), [
-      '"exlude" is not a setting: the settings are ticks, exclude, include, properties, only, extra, snippets, format, zip, folder, password and salt.',
+      '"exlude" is not a setting: the settings are ticks, exclude, include, properties, only, extra, snippets, pdf, pdfProperties, format, zip, folder, password and salt.',
     ]);
     assert.deepEqual(givenProblems({ ticks: { on: [""], of: ["Private"] } }), ['"ticks.of" is not a setting: "ticks" has the lists "on" and "off".']);
   });
 
   it("names a value of the wrong kind", () => {
     assert.deepEqual(givenProblems({ only: ["publish: true"] }), ['"only" has to be text, as it is typed in the dialog.']);
-    for (const key of ["exclude", "include", "properties", "only", "extra", "snippets"]) {
+    for (const key of ["exclude", "include", "properties", "only", "extra", "snippets", "pdf", "pdfProperties"]) {
       for (const value of [null, 5, true, ["x"], { x: 1 }]) {
         assert.deepEqual(givenProblems({ [key]: value }), [`"${key}" has to be text, as it is typed in the dialog.`]);
       }

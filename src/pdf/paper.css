@@ -1,0 +1,260 @@
+/*
+ * What a note looks like on paper: the style sheet of the site, with what
+ * is of a screen taken away. It comes after the CSS snippets of the site,
+ * and in no layer, so what it says holds.
+ */
+
+:root {
+  background: #ffffff;
+}
+
+body.v2s {
+  --v2s-font: "v2s-sans", "v2s-mono-1", "v2s-mono-2", "v2s-mono-3", sans-serif;
+  --v2s-mono: "v2s-mono-1", "v2s-mono-2", "v2s-mono-3", "v2s-sans", monospace;
+  --pele-font: var(--v2s-font);
+  --pele-font-mono: var(--v2s-mono);
+  --v2s-text-size: 14px !important;
+  position: relative;
+  width: 900px;
+  height: auto;
+  overflow: visible;
+  font-family: var(--v2s-font);
+}
+
+.v2s-app.v2s-paper {
+  position: absolute;
+  inset: auto;
+  top: 0;
+  left: var(--v2s-paper-edge);
+  display: block;
+  width: var(--v2s-paper-width);
+  background: none;
+}
+
+.v2s-paper * {
+  animation: none !important;
+  transition: none !important;
+  hyphens: manual !important;
+  font-variant-ligatures: none !important;
+}
+
+.v2s-paper .markdown-preview-view {
+  width: auto;
+  max-width: none;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.v2s-paper .markdown-embed .markdown-preview-view {
+  padding: 0;
+}
+
+.v2s-paper .copy-code-button,
+.v2s-paper .markdown-embed-link,
+.v2s-paper .callout-fold,
+.v2s-paper .metadata-properties-heading .collapse-indicator,
+.v2s-paper .pele-zoom,
+.v2s-paper .footnote-backref {
+  display: none !important;
+}
+
+/* Korean goes on in the next line between two words, as it does in print. What has no space for the whole of a line is broken where it has to be. */
+.v2s-paper .markdown-preview-sizer {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.v2s-paper :is(pre, .v2s-paper-loose) {
+  word-break: normal;
+}
+
+/* A heading stands apart from whatever is before it, as after a paragraph */
+.v2s-paper .markdown-rendered div:not(.mod-header, .el-h1, .el-h2, .el-h3, .el-h4, .el-h5, .el-h6) + div > :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: calc(var(--v2s-p-spacing) * 2.2);
+}
+
+/* What can be folded is open */
+.v2s-paper .callout-content {
+  display: block !important;
+}
+
+.v2s-paper details::details-content {
+  content-visibility: visible !important;
+}
+
+/* What is wider than the paper goes on in the next line, or is made smaller */
+.v2s-paper pre,
+.v2s-paper pre code {
+  overflow: visible !important;
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere !important;
+}
+
+.v2s-paper pre {
+  max-height: none !important;
+  padding: 11px 14px;
+  border-radius: 9px;
+}
+
+.v2s-paper .el-table {
+  overflow: visible;
+}
+
+/* As small as the script has it, for one that is wider than the paper (paper.ts) */
+.v2s-paper .markdown-rendered table {
+  max-width: 100%;
+  font-size: calc(0.94em * var(--v2s-paper-fit, 1));
+}
+
+.v2s-paper .markdown-rendered :is(th, td) {
+  padding: calc(6px * var(--v2s-paper-fit, 1)) calc(11px * var(--v2s-paper-fit, 1));
+}
+
+.v2s-paper .markdown-rendered :is(th, td):first-child {
+  padding-inline-start: 2px;
+}
+
+/* A table as wide as its text is, to be measured */
+.v2s-paper table.v2s-paper-free {
+  width: max-content !important;
+  max-width: none !important;
+  white-space: nowrap;
+}
+
+/* The short columns of a table that has a long one: their words stay on one line */
+.v2s-paper .v2s-paper-short {
+  white-space: nowrap;
+}
+
+.v2s-paper .v2s-paper-long {
+  overflow-wrap: anywhere;
+}
+
+.v2s-paper img,
+.v2s-paper svg:not(mjx-container svg) {
+  max-width: 100% !important;
+}
+
+.v2s-paper img {
+  max-height: var(--v2s-paper-most);
+  object-fit: contain;
+  /* A tall one that is made smaller stays at the edge of the text */
+  object-position: 0 50%;
+}
+
+.v2s-paper .mermaid > svg {
+  max-height: var(--v2s-paper-most);
+  margin-right: 0 !important;
+}
+
+.v2s-paper .math-block > mjx-container {
+  overflow: visible;
+}
+
+.v2s-paper .v2s-paper-fit {
+  min-width: 0 !important;
+}
+
+/* A line that says how high the letters of a font stand in it (paint.ts) */
+.v2s-paper-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  line-height: 3;
+  white-space: pre;
+}
+
+.v2s-paper-line span {
+  display: inline-block;
+  width: 1px;
+  height: 0;
+  vertical-align: baseline;
+}
+
+/* The signs before the items of a list, as what can be read from the page: a browser says nothing of where its own stand */
+.v2s-paper li {
+  position: relative;
+  list-style: none !important;
+}
+
+.v2s-paper .v2s-paper-sign {
+  position: absolute;
+  inset-inline-end: 100%;
+  margin-inline-end: 0.5em;
+  color: var(--v2s-text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.v2s-paper .v2s-paper-dot {
+  position: absolute;
+  top: 0.68em;
+  inset-inline-start: -1.02em;
+  width: 0.34em;
+  height: 0.34em;
+  border-radius: 50%;
+  background-color: var(--v2s-text-3);
+}
+
+.v2s-paper .v2s-paper-dot.mod-2 {
+  border: 1px solid var(--v2s-text-3);
+  background: none;
+}
+
+.v2s-paper .v2s-paper-dot.mod-3 {
+  border-radius: 0;
+}
+
+/* The sign before what is opened with a press on a screen */
+.v2s-paper summary {
+  display: block;
+}
+
+.v2s-paper .v2s-paper-open {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.05em;
+}
+
+/* The box of a task */
+.v2s-paper .v2s-paper-task {
+  position: absolute;
+  top: 0.26em;
+  inset-inline-start: -1.5em;
+  width: 1.05em;
+  height: 1.05em;
+}
+
+/* What paper cannot hold, as a sound or a film, by its name */
+.v2s-paper .v2s-paper-name {
+  display: block;
+  margin: 0 0 1em;
+  padding: 8px 12px;
+  border: 1px solid var(--v2s-line);
+  border-radius: 8px;
+  color: var(--v2s-text-2);
+  overflow-wrap: anywhere;
+}
+
+.v2s-paper .metadata-container {
+  padding: 3px 5px 5px;
+  font-size: 12px;
+}
+
+.v2s-paper .metadata-properties-heading {
+  font-size: 10.5px;
+}
+
+.v2s-paper .multi-select-pill {
+  font-size: 11.5px;
+}
+
+.v2s-paper-was::before,
+.v2s-paper-was::after {
+  content: none !important;
+}

@@ -39,6 +39,15 @@ export interface Settings {
    * not depend on the Obsidian it is built in.
    */
   snippets: string;
+  /**
+   * Regular expressions, separated by commas: a note whose path one of them
+   * matches can be saved as a PDF by the reader of the site. `.` is every
+   * note. Empty for none, and then the site does not hold what makes a PDF,
+   * unless `pdfProperties` names notes.
+   */
+  pdf: string;
+  /** `key: value` a line: a note with one of these properties can be saved as a PDF as well */
+  pdfProperties: string;
   format: Format;
   /** The archive a site is written to, from the root of the vault */
   zip: string;
@@ -62,6 +71,8 @@ export const DEFAULT_SETTINGS: Settings = {
   only: "",
   extra: "",
   snippets: "",
+  pdf: ".",
+  pdfProperties: "",
   format: "zip",
   // One file in plain sight: it can be shared from a phone, and Obsidian does not list a file it cannot open
   zip: "vault-to-site.zip",
@@ -121,7 +132,7 @@ function samePaths(one: readonly string[], other: readonly string[]): boolean {
   return one.length === other.length && one.every((path, at) => path === other[at]);
 }
 
-const GIVEN_TEXTS: readonly string[] = ["exclude", "include", "properties", "only", "extra", "snippets", "password", "salt"];
+const GIVEN_TEXTS: readonly string[] = ["exclude", "include", "properties", "only", "extra", "snippets", "pdf", "pdfProperties", "password", "salt"];
 const GIVEN_PATHS: readonly string[] = ["zip", "folder"];
 
 /**
@@ -162,7 +173,7 @@ export function givenProblems(given: Record<string, unknown>): string[] {
         problems.push('"format" has to be "zip" or "folder".');
       }
     } else {
-      problems.push(`"${key}" is not a setting: the settings are ticks, exclude, include, properties, only, extra, snippets, format, zip, folder, password and salt.`);
+      problems.push(`"${key}" is not a setting: the settings are ticks, exclude, include, properties, only, extra, snippets, pdf, pdfProperties, format, zip, folder, password and salt.`);
     }
   }
   return problems;
@@ -202,7 +213,7 @@ export function givenTicks(ticks: Ticks, normal: (path: string) => string, has: 
 /** Reads what was saved, and takes the default for what is missing or of the wrong kind */
 export function readSettings(saved: unknown): Settings {
   const data = (typeof saved === "object" && saved !== null ? saved : {}) as Record<string, unknown>;
-  const text = (key: "exclude" | "include" | "properties" | "only" | "extra" | "snippets"): string => {
+  const text = (key: "exclude" | "include" | "properties" | "only" | "extra" | "snippets" | "pdf" | "pdfProperties"): string => {
     const value = data[key];
     return typeof value === "string" ? value : DEFAULT_SETTINGS[key];
   };
@@ -220,6 +231,8 @@ export function readSettings(saved: unknown): Settings {
     only: text("only"),
     extra: text("extra"),
     snippets: text("snippets"),
+    pdf: text("pdf"),
+    pdfProperties: text("pdfProperties"),
     format: data.format === "folder" ? "folder" : "zip",
     zip: path("zip"),
     folder: path("folder"),

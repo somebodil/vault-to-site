@@ -71,7 +71,7 @@ export function openLocked(site: LockedSite, start: (index: SiteIndex, keys: Loc
 
   const go = async (found: { keys: LockKeys; index: SiteIndex }): Promise<void> => {
     try {
-      const sheet = el("style", { text: await lockedData(found.keys, LOCKED_STYLES) });
+      const sheet = el("style", { attr: { "data-v2s": "" }, text: await lockedData(found.keys, LOCKED_STYLES) });
       // Before the sheet of the site, as the page of a site that is not locked has it
       const own = document.querySelector('link[href="app/viewer.css"]');
       (own?.parentNode ?? document.head).insertBefore(sheet, own);
@@ -81,7 +81,7 @@ export function openLocked(site: LockedSite, start: (index: SiteIndex, keys: Loc
     if (found.index.snippets) {
       try {
         // After the sheet of the site, as the page of a site that is not locked has them
-        document.head.appendChild(el("style", { text: await lockedData(found.keys, LOCKED_SNIPPETS) }));
+        document.head.appendChild(el("style", { attr: { "data-v2s": "" }, text: await lockedData(found.keys, LOCKED_SNIPPETS) }));
       } catch {
         // Without them the notes have the look of the site
       }
@@ -188,7 +188,14 @@ const KINDS: Record<string, string> = {
 /** How many files are opened at a time: each is a frame, a page of its own, while it loads */
 const FILES_AT_A_TIME = 4;
 
+/** The kind of a file, by the ending of its name */
+export function kindOf(path: string): string {
+  return KINDS[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "application/octet-stream";
+}
+
 export interface LockedFiles {
+  /** A file, opened */
+  blob(place: string): Promise<Blob>;
   /** The address of a file, opened, for this page: one that the browser makes for what the page holds */
   url(place: string): Promise<string>;
   /**
@@ -204,7 +211,7 @@ export interface LockedFiles {
 /** The pictures and other files of a locked site: each is opened when it is asked for, once */
 export function lockedFiles(keys: LockKeys, index: SiteIndex): LockedFiles {
   const paths = new Map(Object.values(index.files).map((file) => [file.a, file.p]));
-  const urls = new Map<string, Promise<string>>();
+  const files = new Map<string, Promise<{ blob: Blob; address: string }>>();
   const waiting: (() => void)[] = [];
   let running = 0;
   const turn = async <T>(work: () => Promise<T>): Promise<T> => {
@@ -223,12 +230,8 @@ export function lockedFiles(keys: LockKeys, index: SiteIndex): LockedFiles {
     const path = paths.get(place) ?? "";
     return path.slice(path.lastIndexOf("/") + 1);
   };
-  const kindOf = (place: string): string => {
-    const name = nameOf(place);
-    return KINDS[name.slice(name.lastIndexOf(".") + 1).toLowerCase()] ?? "application/octet-stream";
-  };
-  const url = (place: string): Promise<string> => {
-    let made = urls.get(place);
+  const file = (place: string): Promise<{ blob: Blob; address: string }> => {
+    let made = files.get(place);
     if (made === undefined) {
       made = turn(async () => {
         const held = await loadData(place);
@@ -236,14 +239,16 @@ export function lockedFiles(keys: LockKeys, index: SiteIndex): LockedFiles {
           throw new Error("Could not read " + place);
         }
         const bytes = await unlock(keys, place, fromBase64(held));
-        return URL.createObjectURL(new Blob([bytes], { type: kindOf(place) }));
+        const blob = new Blob([bytes], { type: kindOf(nameOf(place)) });
+        return { blob, address: URL.createObjectURL(blob) };
       });
-      urls.set(place, made);
+      files.set(place, made);
       // Asked for again the next time, should it not have come
-      made.catch(() => urls.delete(place));
+      made.catch(() => files.delete(place));
     }
     return made;
   };
+  const url = async (place: string): Promise<string> => (await file(place)).address;
   const take = (root: ParentNode, filled?: (element: Element) => void): void => {
     for (const name of ["src", "href", "poster"]) {
       for (const element of Array.from(root.querySelectorAll(`[${name}^="${LOCKED_FILES}"]`))) {
@@ -252,7 +257,7 @@ export function lockedFiles(keys: LockKeys, index: SiteIndex): LockedFiles {
         if (!paths.has(place)) {
           continue;
         }
-        if (element.localName === "a" && kindOf(place) === "application/octet-stream") {
+        if (element.localName === "a" && kindOf(nameOf(place)) === "application/octet-stream") {
           // What the browser cannot show is saved under its name
           element.setAttribute("download", nameOf(place));
         }
@@ -266,7 +271,7 @@ export function lockedFiles(keys: LockKeys, index: SiteIndex): LockedFiles {
       }
     }
   };
-  return { url, take };
+  return { blob: async (place) => (await file(place)).blob, url, take };
 }
 
 /** A padlock, drawn here: the page that asks for the password has no icons, which are locked with the rest */

@@ -34,6 +34,14 @@ export function noteOfAddress(address: string, first: string): string {
 }
 
 /**
+ * The address of the note that `#/<id>:pdf` asks to save as a PDF, or null
+ * for an address that asks for none. The id of a note has no colon.
+ */
+export function savedAddress(address: string): string | null {
+  return /^(#\/[^/:]+):pdf$/.exec(address)?.[1] ?? null;
+}
+
+/**
  * True when two addresses name the same note and the same place in it,
  * however each of them is written. A browser tells nothing of a link to the
  * address it has already.

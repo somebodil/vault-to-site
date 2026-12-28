@@ -8,7 +8,7 @@ vault-to-site builds a site with what Obsidian promises to plugins: its API, as 
 
 | | Oldest that is promised | Tried by the tests | Tried by hand |
 | --- | --- | --- | --- |
-| A computer | 1.12.3 | 1.12.7 and the latest, on Linux x64 for every push and every week, and on a Mac before a release | 1.15.1 on a Mac |
+| A computer | 1.12.3 | 1.12.7 and the latest, on Linux x64 for every push and every week, and on a Mac before a release | 1.15.1 on a Mac, 1.16.2 on a Mac and on Linux |
 | A phone or a tablet | 1.12.3 | | 1.15.1 on an emulated Android phone |
 
 - **1.12.3 to 1.12.6** are promised by `manifest.json`, but not tried by the tests: owpr, which runs them, needs Obsidian 1.12.7, whose installer is the first to bring its command line.

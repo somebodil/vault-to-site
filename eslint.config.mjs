@@ -17,11 +17,13 @@ export default defineConfig([
     // The script of the site runs in a plain browser, where nothing of Obsidian exists: no popout
     // windows, no `activeDocument`, no `createEl`, no `instanceOf`. These rules ask for them. The review of the
     // community directory runs them all the same, and tells of them as warnings.
-    files: ["src/viewer/**"],
+    files: ["src/viewer/**", "src/pdf/**"],
     rules: {
       "obsidianmd/prefer-active-doc": "off",
       "obsidianmd/prefer-create-el": "off",
       "obsidianmd/prefer-instanceof": "off",
+      // `requestUrl` is of Obsidian as well: the site reads its own pictures with what a browser has
+      "no-restricted-globals": "off",
     },
   },
   {

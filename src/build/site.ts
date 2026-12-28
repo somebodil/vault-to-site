@@ -11,8 +11,14 @@ import {
   type LockedSite,
   MATH_STYLES,
   type NoteEntry,
+  mediaKind,
   noteAddress,
   type NotePage,
+  PDF_FILE_PAGE,
+  PDF_FONT,
+  PDF_PAGE,
+  PDF_SCRIPT,
+  PICTURE_COPIES,
   type PropertyEntry,
   type PropertyValue,
   type SearchPart,
@@ -23,7 +29,7 @@ import {
 import { layOutFiles, OWN_PATH } from "./files.ts";
 import { mentionFinder, type Mention } from "./mentions.ts";
 import { FolderOutput, isSiteArchive, MARKER, markerText, type SiteOutput, ZipOutput } from "./output.ts";
-import { planSite } from "./plan.ts";
+import { pdfRule, planSite } from "./plan.ts";
 import { siteReadme } from "./readme.ts";
 import { iconOfKind, kindOfProperty } from "./kinds.ts";
 import { mathStyles } from "./math.ts";
@@ -39,6 +45,12 @@ declare const LICENSES_TXT: string;
 /** The font of the site (SITE_FONT), as base64 */
 declare const SITE_FONT_WOFF2: string;
 declare const FRAME_JS: string;
+/** What makes a PDF of a note (src/pdf), without the fonts, and the font of code, as base64 in the parts its author gives it in */
+declare const PDF_JS: string;
+declare const PDF_MONO_WOFF2: string[];
+
+/** Named once: each mention of what the build script puts in is the whole text of it again */
+const SITE_FONT_TEXT = SITE_FONT_WOFF2;
 
 /** Called as the build goes on: how much is done, of how much, and what is being worked on */
 type Progress = (done: number, total: number, label: string) => void;
@@ -241,6 +253,14 @@ async function build(
     }
   };
   const entries: ([string, NoteEntry] | undefined)[] = [];
+  // The notes the reader can save as a PDF: what makes it goes into the site only when there is one
+  const isPdf = pdfRule(app, settings);
+  const hasPdfs = choice.notes.some(isPdf);
+  // A page opened from a file cannot read a picture, only show it: a site that comes as one file, and so is made
+  // to be opened from one, has a copy that can be read of each picture of these notes. A locked site has only such.
+  const copiesPictures = settings.format === "zip" && sealed === null;
+  const pathOfAsset = new Map([...assets].map(([path, address]) => [address, path]));
+  const pictures = new Set<string>();
 
   /** The kinds of property the notes of the site have: each has its sign beside the name of the property */
   const kinds = new Set<string>();
@@ -308,7 +328,16 @@ async function build(
     const links = Object.keys(app.metadataCache.resolvedLinks[path] ?? {})
       .map((to) => noteIds.get(to))
       .filter((to): to is string => to !== undefined && to !== id);
-    entries[at] = [id, { p: path, l: links }];
+    const givesPdf = isPdf(path);
+    entries[at] = [id, hasPdfs && !givesPdf ? { p: path, l: links, x: true } : { p: path, l: links }];
+    if (givesPdf && copiesPictures) {
+      for (const [, address] of page.html.matchAll(/<img\b[^>]*?\ssrc="([^"]+)"/g)) {
+        const picture = pathOfAsset.get(address);
+        if (picture !== undefined && mediaKind(picture) === "image") {
+          pictures.add(picture);
+        }
+      }
+    }
     done++;
   };
 
@@ -321,7 +350,7 @@ async function build(
       await output.text(".nojekyll", "");
       // For the one who gets the site without having built it
       // A locked site does not say the name of the vault
-      await output.text("README.txt", siteReadme(sealed === null ? app.vault.getName() : "", sealed !== null));
+      await output.text("README.txt", siteReadme(sealed === null ? app.vault.getName() : "", sealed !== null, hasPdfs));
 
       await severalAtATime(choice.notes.length, AT_A_TIME, async (at) => {
         check();
@@ -381,6 +410,14 @@ async function build(
       done++;
     }
 
+    for (const path of [...pictures].sort()) {
+      check();
+      const id = idOf(path);
+      const place = `${PICTURE_COPIES}${id}.html`;
+      await output.text(place, dataDocument(toBase64(new Uint8Array(await app.vault.adapter.readBinary(path)))));
+      layout.entries[id].d = place;
+    }
+
     const icons: Record<string, string> = {};
     for (const name of ICON_NAMES) {
       const icon = getIcon(name);
@@ -404,6 +441,9 @@ async function build(
       viewClass,
       icons,
     };
+    if (hasPdfs) {
+      index.pdf = true;
+    }
     if (sealed === null) {
       await output.text("data/index.js", `__site.index(${JSON.stringify(index)});\n`);
     } else {
@@ -412,10 +452,16 @@ async function build(
     }
     await output.text("app/viewer.css", VIEWER_CSS);
     // Not locked, as the sheet that names it: it holds nothing of the notes
-    await output.binary(SITE_FONT, fromBase64(SITE_FONT_WOFF2).buffer);
+    await output.binary(SITE_FONT, fromBase64(SITE_FONT_TEXT).buffer);
     await output.text("app/LICENSES.txt", LICENSES_TXT);
     await output.text("app/viewer.js", VIEWER_JS);
     await output.text("app/frame.js", FRAME_JS);
+    if (hasPdfs) {
+      await output.text(PDF_PAGE, pdfHtml(PDF_SCRIPT));
+      await output.text(PDF_FILE_PAGE, pdfHtml(PDF_FONT, PDF_SCRIPT));
+      await output.text(PDF_SCRIPT, `const V2S_PDF_MONO=${JSON.stringify(PDF_MONO_WOFF2)};\n${PDF_JS}`);
+      await output.text(PDF_FONT, `const V2S_PDF_SANS="${SITE_FONT_TEXT}";\n`);
+    }
     // The page itself comes last: a folder without it is not taken for a site
     await output.text("index.html", indexHtml(sealed === null ? index.name : null, snippets.css !== ""));
     check();
@@ -482,6 +528,24 @@ async function readSnippets(app: App, value: string, isOpen: boolean): Promise<S
  * of readable length only when the reader asks for it.
  */
 const VIEW_CLASSES = "allow-fold-headings allow-fold-lists show-indentation-guide show-properties";
+
+/**
+ * The page that makes a PDF. Its addresses are those of the page of the site,
+ * so that a note finds what it names in both. It is a part of the site and
+ * not a page to show, so a search engine is asked to leave it out.
+ */
+const pdfHtml = (...scripts: string[]): string => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<base href="../">
+</head>
+<body>
+${scripts.map((script) => `<script src="${script}"></script>`).join("\n")}
+</body>
+</html>
+`;
 
 /** The colors of code: the Prism Obsidian lends, or null where it lends none, or none the build knows (prism.ts) */
 async function lentPrism(): Promise<Prism | null> {

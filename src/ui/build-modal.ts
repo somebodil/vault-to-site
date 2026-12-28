@@ -1,6 +1,6 @@
 import { newSalt, passwordProblem } from "../lock.ts";
 import { type App, Modal, normalizePath, Setting, type TextAreaComponent, type TextComponent } from "obsidian";
-import { planSite, readVault } from "../build/plan.ts";
+import { pdfRule, planSite, readVault } from "../build/plan.ts";
 import { BuildStopped, buildSite } from "../build/site.ts";
 import { ALL_SNIPPETS, chooseSnippets, snippetFolderOf, snippetNames, snippetsWithout } from "../build/snippets.ts";
 import { signatureOf, type Choice, type VaultFile } from "../select/choose.ts";
@@ -124,7 +124,7 @@ export class BuildModal extends Modal {
     };
 
     /** An input of a rule: what is typed is kept, and an input that does not work is marked, until it is corrected */
-    const ruleInput = (input: TextComponent | TextAreaComponent, key: "exclude" | "properties" | "include" | "only" | "extra", isBroken?: (value: string) => boolean): void => {
+    const ruleInput = (input: TextComponent | TextAreaComponent, key: "exclude" | "properties" | "include" | "only" | "extra" | "pdf" | "pdfProperties", isBroken?: (value: string) => boolean): void => {
       input.setValue(this.settings[key]);
       const mark = (): void => {
         if (isBroken !== undefined) {
@@ -203,6 +203,24 @@ export class BuildModal extends Modal {
               settings.snippets = value;
             });
           });
+      });
+
+    new Setting(contentEl)
+      .setName("Save as PDF, by path")
+      .setDesc(
+        "Regular expressions, separated by commas. A note whose path one of them matches has a button in the site that saves it as a PDF, made in the browser of the reader. A single . is every note. With no note to save, here or below, the site is about 3 MB smaller. The PDF of a note of a locked site is not locked.",
+      )
+      .addText((text) => {
+        text.setPlaceholder("^Guide/, or . for every note");
+        ruleInput(text, "pdf", isBadPath);
+      });
+
+    new Setting(contentEl)
+      .setName("Save as PDF, by property")
+      .setDesc("One property a line, as pdf: true. A note with one of them has the button as well.")
+      .addTextArea((area) => {
+        area.inputEl.rows = 2;
+        ruleInput(area, "pdfProperties", isBadProperty);
       });
 
     const place = new Setting(contentEl);
@@ -366,6 +384,17 @@ export class BuildModal extends Modal {
         (error: unknown) => {
           list("CSS snippets", [], true, `The folder of snippets could not be read: ${error instanceof Error ? error.message : String(error)}`, snippetsAt);
         },
+      );
+    }
+    const givenAsPdf = choice.notes.filter(pdfRule(this.app, this.settings));
+    if (givenAsPdf.length > 0) {
+      list(
+        "Notes a reader can save as a PDF",
+        givenAsPdf,
+        false,
+        this.settings.password === ""
+          ? "Each has a button that makes the PDF in the browser of the reader."
+          : "Each has a button that makes the PDF in the browser of the reader, once the site is opened. The PDF is not locked: whoever is given it can read it.",
       );
     }
     if (choice.byProperty.length > 0) {

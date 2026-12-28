@@ -5,8 +5,12 @@
  * Obsidian is set to: a site does not depend on the Obsidian it was built
  * in. Nothing in it changes from build to build of the same vault.
  */
-export function siteReadme(name: string, isLocked = false): string {
-  return (isLocked ? TEXT.locked : [name, "", ...TEXT.open]).join("\n") + "\n";
+export function siteReadme(name: string, isLocked = false, hasPdfs = false): string {
+  const lines = isLocked ? [...TEXT.locked] : [name, "", ...TEXT.open];
+  if (hasPdfs) {
+    lines.splice(lines.findIndex((line) => line.startsWith("data/")), 0, LINES.pdf + (isLocked ? " The PDF is not locked." : ""));
+  }
+  return lines.join("\n") + "\n";
 }
 
 /** What both kinds of site say alike */
@@ -16,6 +20,7 @@ const LINES = {
   frames:
     "The site reads its notes through frames that are not seen. A server that sends X-Frame-Options: DENY or frame-ancestors 'none' with every page keeps the notes from opening: allow frames from the same origin (SAMEORIGIN, 'self').",
   index: "index.html   the page to open",
+  pdf: "app/pdf*     what makes a PDF of a note, in the browser, when the reader presses the button for it.",
   made: "Built from an Obsidian vault with the plugin vault-to-site. It shows the notes as they were when it was built.",
 };
 

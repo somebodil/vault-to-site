@@ -18,6 +18,15 @@ What this site is made of, and the licenses of the parts that are not the notes.
    (https://github.com/orioncactus/pretendard), in app/fonts/, which the
    plugin carries as its author gives it.
 
+6. Only in a site that gives notes as PDFs: the font of code in a PDF, in
+   app/pdf.js, JetBrains Mono 2.211 (https://github.com/JetBrains/JetBrainsMono),
+   in the parts that Fontsource (https://fontsource.org) gives it in. The font
+   of the site is there a second time, in app/pdf-font.js.
+
+7. Only in such a site: what unpacks the fonts, in app/pdf.js, of brotli.js 2.2.0
+   (https://github.com/devongovett/brotli.js), which follows the Brotli of
+   Google. It is changed in nothing but that it is made one file with the rest.
+
 ========================================================================
 1. vault-to-site
 ========================================================================
@@ -424,3 +433,45 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+========================================================================
+6. JetBrains Mono
+========================================================================
+
+Copyright 2020 The JetBrains Mono Project Authors
+(https://github.com/JetBrains/JetBrainsMono)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+Its text is the one above, under 5. Pretendard.
+
+========================================================================
+7. brotli.js
+========================================================================
+
+By Devon Govett. Its package says that it is under the MIT License, and has no
+notice of its own. The MIT License:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+The parts that follow the Brotli of Google:
+
+Copyright 2013 Google Inc. All Rights Reserved.
+
+Licensed under the Apache License, Version 2.0. Its text is the one above,
+under 4. MathJax.

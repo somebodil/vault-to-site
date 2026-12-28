@@ -2513,6 +2513,59 @@ video.v2s-left-out {
   display: none;
 }
 
+/* ---- Saving a note as a PDF (pdf.ts) ---- */
+
+/* Not seen, but laid out: the note is measured in it */
+.v2s-pdf-frame {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 900px;
+  height: 1200px;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.v2s .v2s-pdf-button.v2s-gone {
+  display: none;
+}
+
+/* How far it is, as a ring around the button */
+.v2s .v2s-pdf-button.is-working {
+  color: var(--v2s-accent);
+  position: relative;
+}
+
+.v2s-pdf-button.is-working::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  background: conic-gradient(var(--v2s-accent) calc(var(--v2s-part) * 360deg), var(--v2s-fill) 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+}
+
+.v2s-pdf-button.is-working svg.svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.v2s-said {
+  position: fixed;
+  z-index: 100;
+  inset: auto 16px max(16px, env(safe-area-inset-bottom)) 16px;
+  width: fit-content;
+  max-width: 420px;
+  margin-inline: auto;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background-color: var(--v2s-text);
+  color: var(--v2s-bg);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
 .v2s-scrim {
   display: none;
 }

@@ -165,8 +165,10 @@ const longest = (): number => (window.location.protocol === "file:" ? 5_000 : 60
  * A note is loaded when it is asked for, and the text to search in when the
  * search is opened: a large site opens as fast as a small one, and a note
  * that is read does not wait for all the others.
+ *
+ * @param wait how long it may take to be loaded
  */
-export function loadData(src: string): Promise<unknown> {
+export function loadData(src: string, wait = longest()): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const frame = el("iframe", { cls: "v2s-data-frame", attr: { src, "aria-hidden": "true", tabindex: "-1" } });
     let late = 0;
@@ -179,7 +181,7 @@ export function loadData(src: string): Promise<unknown> {
       end();
       reject(new Error("Could not load " + src));
     };
-    late = window.setTimeout(fail, longest());
+    late = window.setTimeout(fail, wait);
     const onMessage = (event: MessageEvent): void => {
       // Only the frame made here: another frame, as one in a note, says nothing to the site
       if (event.source === null || event.source !== frame.contentWindow) {

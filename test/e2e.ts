@@ -22,7 +22,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,6 +58,9 @@ const NOTES: Record<string, string> = {
   "Callouts.md": ["# Callouts", "", "> [!note] A note", "> What it says.", "", "> [!tip]- Folded", "> What is folded.", ""].join("\n"),
   "Lists.md": ["# Lists", "", "- [x] Done", "- [ ] Open", "- With code:", "  ```py", '  print("in a list")', "  ```", "", "> A quote with code:", "> ```", "> in a quote", "> ```", ""].join("\n"),
   "Links.md": [
+    "---",
+    "pdf: true",
+    "---",
     "# Links",
     "",
     "To [[Code]], to [[Formulas#Formulas|the formulas]], and #probe. A footnote[^1], and one in a line.^[In a line.]",
@@ -74,7 +77,7 @@ const NOTES: Record<string, string> = {
 };
 
 /** The settings of the locked site */
-const LOCKED = { ticks: { on: ["Code.md"], off: [] }, format: "folder", folder: "_locked", password: "a password of the tests" };
+const LOCKED = { ticks: { on: ["Code.md"], off: [] }, format: "folder", folder: "_locked", password: "a password of the tests", pdf: "" };
 
 /** A CSS snippet of the vault, where Obsidian keeps snippets: the build asks Obsidian where that is, which Obsidian does not promise */
 const SNIPPET = ".v2s-probe-snippet { color: rebeccapurple; }\n";
@@ -127,6 +130,9 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
   let snippets = "";
   /** The list of the locked site, as it has it in `data/index.js` */
   let lockedIndex = "";
+  /** The files of `app` that make a PDF: of the site, and of the locked one */
+  let pdfFiles: string[] = [];
+  let lockedPdfFiles: string[] = [];
   const pageOf = new Map<string, NotePage>();
 
   before(async () => {
@@ -156,7 +162,7 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
       JSON.stringify({ id: "v2s-probe", name: "v2s probe", version: "1.0.0", minAppVersion: "1.12.3", description: "For the tests of vault-to-site.", author: "vault-to-site", isDesktopOnly: false }),
     );
     const settings = join(work, "settings.json");
-    await writeFile(settings, JSON.stringify({ ticks: { on: [""] }, format: "folder", folder: "_site", snippets: "*" }));
+    await writeFile(settings, JSON.stringify({ ticks: { on: [""] }, format: "folder", folder: "_site", snippets: "*", pdf: "^Code\\.md$", pdfProperties: "pdf: true" }));
     const args = join(work, "args.json");
     await writeFile(args, JSON.stringify({ cases, locked: LOCKED }));
     // The probe first, so that its blocks are there when the site is built
@@ -167,7 +173,10 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
     if (existsSync(join(vault, "_locked", "data", "index.js"))) {
       lockedIndex = await readFile(join(vault, "_locked", "data", "index.js"), "utf8");
     }
+    const pdfFilesOf = async (place: string): Promise<string[]> => (existsSync(join(place, "app")) ? (await readdir(join(place, "app"))).filter((name) => name.startsWith("pdf")).sort() : ["no site"]);
     const site = join(vault, "_site");
+    pdfFiles = await pdfFilesOf(site);
+    lockedPdfFiles = await pdfFilesOf(join(vault, "_locked"));
     if (existsSync(join(site, "app", "snippets.css"))) {
       snippets = await readFile(join(site, "app", "snippets.css"), "utf8");
     }
@@ -286,9 +295,16 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
     assert.equal((links.match(new RegExp(`<img[^>]* src="${picture.a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`, "g")) ?? []).length, 2, "the embed and the picture of HTML");
   });
 
+  it("gives as PDFs the notes that a path or a property names, and has what makes them only where there is one", () => {
+    assert.equal(index.pdf, true);
+    assert.deepEqual(Object.values(index.notes).filter((note) => note.x !== true).map((note) => note.p).sort(), ["Code.md", "Links.md"]);
+    assert.deepEqual(pdfFiles, ["pdf-file.html", "pdf-font.js", "pdf.html", "pdf.js"]);
+    assert.deepEqual(lockedPdfFiles, []);
+  });
+
   it("locks a site, and saves the salt it made next to the settings the file had", async () => {
     const saved = result.calls[3]?.result as typeof LOCKED & { salt: string };
-    assert.deepEqual({ ticks: saved.ticks, format: saved.format, folder: saved.folder, password: saved.password }, LOCKED);
+    assert.deepEqual({ ticks: saved.ticks, format: saved.format, folder: saved.folder, password: saved.password, pdf: saved.pdf }, LOCKED);
     const site = JSON.parse(lockedIndex.slice(lockedIndex.indexOf("{"), lockedIndex.lastIndexOf("}") + 1)) as LockedSite;
     assert.equal(site.salt, saved.salt);
     const keys = await lockKeys(await masterKey(LOCKED.password, site.salt, site.rounds));

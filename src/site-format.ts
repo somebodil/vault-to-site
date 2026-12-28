@@ -57,6 +57,8 @@ export interface NoteEntry {
   p: string;
   /** Ids of the notes of the site it links to or embeds */
   l: string[];
+  /** True when the site has PDFs (`SiteIndex.pdf`) and this note is not given as one */
+  x?: true;
 }
 
 /** A file that is not a note */
@@ -65,6 +67,12 @@ export interface FileEntry {
   p: string;
   /** Where it is in the site, from index.html, as a path: `fileAddress` makes it an address */
   a: string;
+  /**
+   * For a picture of a note that is given as a PDF, in a site made to be
+   * opened from a file: where its copy as a document of the data is. A page
+   * opened from a file may show a picture and may not read it.
+   */
+  d?: string;
 }
 
 /**
@@ -90,6 +98,8 @@ export interface SiteIndex {
   viewClass: string;
   /** Icons as SVG, by name: those of Lucide that Obsidian has (ISC License, app/LICENSES.txt) */
   icons: Record<string, string>;
+  /** True when notes can be saved as a PDF: the site has what makes one (`PDF_PAGE`) */
+  pdf?: true;
 }
 
 /** One note, as the build drew it */
@@ -140,6 +150,19 @@ export const SNIPPET_STYLES = "app/snippets.css";
 export const LOCKED_SNIPPETS = "data/c/1.html";
 /** The folder a locked site has its pictures and other files in, each a document of the data */
 export const LOCKED_FILES = "data/a/";
+
+/** The page that makes a PDF of a note, loaded in a frame when the reader asks for one (src/pdf), and its script. Only in a site that gives notes as PDFs. */
+export const PDF_PAGE = "app/pdf.html";
+export const PDF_SCRIPT = "app/pdf.js";
+/**
+ * The same page for a site that is opened from a file, with the font of the
+ * site as a script: a page opened from a file may not read the font, and on a
+ * web server the browser has it already.
+ */
+export const PDF_FILE_PAGE = "app/pdf-file.html";
+export const PDF_FONT = "app/pdf-font.js";
+/** The folder of the copies of pictures (`FileEntry.d`) */
+export const PICTURE_COPIES = "data/p/";
 
 /** What the script of the list of what there is, `data/index.js`, calls */
 export interface SiteGlobal {
@@ -231,4 +254,5 @@ export const ICON_NAMES = [
   "chevrons-down-up",
   "chevrons-up-down",
   "lock",
+  "file-down",
 ] as const;
