@@ -143,11 +143,9 @@ These decide, in this order. A rule always wins over a tick, and a rule that lea
 1. **The ticks.** A ticked folder takes in everything inside it, also what you add later. Take the tick off a folder or a note inside it to leave that out. What is left out stays left out when you rename or move it in Obsidian. A rename that Obsidian does not see, as one that a sync brings, is not followed, and the note is ticked again under its new name. The dialog names the old path, so that you can take the tick off again.
 2. **Leave out by path.** JavaScript regular expressions, separated by commas. A path that one of them matches stays out. Upper and lower case are the same.
 
-   | Input               | What stays out                                 |
-   | ------------------- | ---------------------------------------------- |
-   | `^Archive/`         | Everything in the top-level folder `Archive`   |
-   | `(^\|/)_templates/` | Every folder called `_templates`, however deep |
-   | `^Archive/, \.pdf$` | The folder `Archive`, and every PDF            |
+   - `^Archive/`: everything in the top-level folder `Archive`
+   - `(^|/)_templates/`: every folder called `_templates`, however deep
+   - `^Archive/, \.pdf$`: the folder `Archive`, and every PDF
 
    A comma is part of a pattern when it is escaped (`\,`), inside square brackets, inside a group, or inside a quantifier (`{1,3}`). **A pattern that is not a valid regular expression stops the build** until you correct it or take it out: a rule that does not work keeps nothing out. `*.png` is such a pattern; write `\.png$`.
 
@@ -155,11 +153,9 @@ These decide, in this order. A rule always wins over a tick, and a rule that lea
 
    **A value between slashes is a regular expression,** as in the rule for paths: the note stays out when the expression finds something in what the property holds. Upper and lower case are the same. Of a property that is a list, each item is tried by itself. Letters after the last slash are flags: `i`, `m`, `s` and `u` are taken (`i` changes nothing), and any other letters there make the line one that does not work.
 
-   | Input                        | What stays out                                  |
-   | ---------------------------- | ----------------------------------------------- |
-   | `type: /^(private\|meta)$/` | A note whose `type` is `private` or `meta`      |
-   | `tags: /^draft/`             | A note with a tag that starts with `draft`      |
-   | `status: /wip/`              | A note whose `status` has `wip` somewhere in it |
+   - `type: /^(private|meta)$/`: a note whose `type` is `private` or `meta`
+   - `tags: /^draft/`: a note with a tag that starts with `draft`
+   - `status: /wip/`: a note whose `status` has `wip` somewhere in it
 
    A value is read as an expression when it starts with a slash and ends with a second slash, or with a second slash and letters after it. So `a/b/c` and `//` are plain text, but `/usr/bin` is read as an expression with the flags `bin`, which does not work: write it as one, `/^\/usr\/bin$/`.
 
