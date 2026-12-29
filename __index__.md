@@ -9,7 +9,6 @@ type: meta
 - 사이트의 스크립트는 실행 중에 스크립트를 더하지 않음 (노트를 읽는 법: README 「Development」의 「How the site gets its notes」).
 - 줄 번호: 빌드(검색)와 사이트(줄 주소) 모두 `src/lines.ts`로 셈.
 - `src/select`와 `src/build/source.ts`에 Obsidian API를 넣지 않음.
-- 플러그인이나 지은 사이트가 달라지는 수정은 마칠 때마다 릴리스까지.
 
 ## 목록
 
