@@ -75,6 +75,6 @@ if (production) {
   await context.rebuild();
   await context.dispose();
 } else {
-  // The script of the site is not watched: start again after changing it
+  // The scripts of the site, src/viewer and src/pdf, are not watched: start again after changing them
   await context.watch();
 }

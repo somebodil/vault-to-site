@@ -1,6 +1,6 @@
 import { canLock, fromBase64, lockKeys, type LockKeys, masterKey, toBase64, unlock, unlockText } from "../lock.ts";
-import { LOCKED_FILES, LOCKED_INDEX, LOCKED_SNIPPETS, LOCKED_STYLES, type LockedSite, type SiteIndex } from "../site-format.ts";
-import { chosenTheme, el, loadData } from "./dom.ts";
+import { endingOf, LOCKED_FILES, LOCKED_INDEX, LOCKED_SNIPPETS, LOCKED_STYLES, type LockedSite, mediaType, type SiteIndex } from "../site-format.ts";
+import { chosenTheme, el, loadText } from "./dom.ts";
 
 /**
  * The page of a locked site: it asks for the password, opens the list of
@@ -23,6 +23,9 @@ function storedKey(site: LockedSite): string | null {
 /** @param forLong on this device until the reader locks the site again; else until the tab is closed */
 function storeKey(site: LockedSite, key: string, forLong: boolean): void {
   try {
+    // In one place only: a key of before in the other could be read in place of this one
+    window.sessionStorage.removeItem(keyName(site));
+    window.localStorage.removeItem(keyName(site));
     (forLong ? window.localStorage : window.sessionStorage).setItem(keyName(site), key);
   } catch {
     // Not kept: the password is asked for the next time
@@ -48,11 +51,7 @@ export function lockAgain(): void {
 
 /** What a document of the data of a locked site holds, opened */
 export async function lockedData(keys: LockKeys, path: string): Promise<string> {
-  const held = await loadData(path);
-  if (typeof held !== "string") {
-    throw new Error("Could not read " + path);
-  }
-  return unlockText(keys, path, held);
+  return unlockText(keys, path, await loadText(path));
 }
 
 async function opened(site: LockedSite, master: Uint8Array<ArrayBuffer>): Promise<{ keys: LockKeys; index: SiteIndex }> {
@@ -155,42 +154,15 @@ export function openLocked(site: LockedSite, start: (index: SiteIndex, keys: Loc
   })();
 }
 
-/** What a browser shows a file as, by the ending of its name. A page of HTML is given as text: opened as a page, it would run with the key of the site in its reach. */
-const KINDS: Record<string, string> = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  svg: "image/svg+xml",
-  bmp: "image/bmp",
-  avif: "image/avif",
-  mp3: "audio/mpeg",
-  wav: "audio/wav",
-  m4a: "audio/mp4",
-  ogg: "audio/ogg",
-  flac: "audio/flac",
-  "3gp": "audio/3gpp",
-  mp4: "video/mp4",
-  webm: "video/webm",
-  ogv: "video/ogg",
-  mov: "video/quicktime",
-  mkv: "video/x-matroska",
-  pdf: "application/pdf",
-  txt: "text/plain;charset=utf-8",
-  md: "text/plain;charset=utf-8",
-  json: "text/plain;charset=utf-8",
-  csv: "text/plain;charset=utf-8",
-  html: "text/plain;charset=utf-8",
-  htm: "text/plain;charset=utf-8",
-};
+/** Files that are given as text. A page of HTML is one: opened as a page, it would run with the key of the site in its reach. */
+const TEXTS = new Set(["txt", "md", "json", "csv", "html", "htm"]);
 
 /** How many files are opened at a time: each is a frame, a page of its own, while it loads */
 const FILES_AT_A_TIME = 4;
 
-/** The kind of a file, by the ending of its name */
+/** What a browser shows a file as, by the ending of its name */
 export function kindOf(path: string): string {
-  return KINDS[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "application/octet-stream";
+  return mediaType(path) ?? (TEXTS.has(endingOf(path)) ? "text/plain;charset=utf-8" : "application/octet-stream");
 }
 
 export interface LockedFiles {
@@ -234,11 +206,7 @@ export function lockedFiles(keys: LockKeys, index: SiteIndex): LockedFiles {
     let made = files.get(place);
     if (made === undefined) {
       made = turn(async () => {
-        const held = await loadData(place);
-        if (typeof held !== "string") {
-          throw new Error("Could not read " + place);
-        }
-        const bytes = await unlock(keys, place, fromBase64(held));
+        const bytes = await unlock(keys, place, fromBase64(await loadText(place)));
         const blob = new Blob([bytes], { type: kindOf(nameOf(place)) });
         return { blob, address: URL.createObjectURL(blob) };
       });

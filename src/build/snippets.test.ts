@@ -113,8 +113,8 @@ describe("snippetSheet", () => {
   });
 
   it("takes out an address that leads out of the site, and keeps what is written into the snippet", () => {
-    const { css } = snippetSheet('.a { background: url("https://example.com/x.png") } .b { background: url(app://abc/Users/me/x.png) } .c { background: url(data:image/png;base64,iVBORw0KGgo=) } .d { filter: url(#blur) }');
-    assert.equal(css.split(EMPTY_URL).length - 1, 2);
+    const { css } = snippetSheet('.a { background: url("https://example.com/x.png") } .b { background: url(app://abc/Users/me/x.png) } .c { background: url(data:image/png;base64,iVBORw0KGgo=) } .d { filter: url(#blur) } .e { background: image-set("https://example.com/y.png" 1x) }');
+    assert.equal(css.split(EMPTY_URL).length - 1, 3);
     assert.doesNotMatch(css, /example\.com|Users/);
     assert.match(css, /url\(data:image\/png;base64,iVBORw0KGgo=\)/);
     assert.match(css, /url\(#blur\)/);

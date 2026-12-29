@@ -1,11 +1,11 @@
-import { type App, type CachedMetadata, Component, getIcon, MarkdownRenderer, parseLinktext, resolveSubpath, type TFile } from "obsidian";
+import { type App, type CachedMetadata, type CacheItem, Component, getIcon, MarkdownRenderer, parseLinktext, type ReferenceCache, resolveSubpath, type TFile } from "obsidian";
 import { noteLines, readNote } from "../lines.ts";
-import { mediaKind, noteAddress, titleOf } from "../site-format.ts";
+import { decoded, mediaKind, noteAddress, titleOf } from "../site-format.ts";
 import { nameOf } from "../select/ticks.ts";
 import { mathDrawer, type MathNode } from "./math.ts";
 import { type CodePart, codeParts, type Prism } from "./prism.ts";
 import { LINK_BASE, type NoteMeta, type Piece, type Prepared, prepareSource, type Span, TOKEN } from "./source.ts";
-import { EMPTY_URL } from "./styles.ts";
+import { EMPTY_URL, withUrls } from "./styles.ts";
 import { shownWords } from "./words.ts";
 
 /** What the drawing of a note needs to know of the site */
@@ -196,8 +196,8 @@ async function drawPart(drawing: Drawing, file: TFile, text: string, range: Span
  * since, and Obsidian has not read it again yet.
  */
 function metaOf(cache: CachedMetadata | null, text: string): NoteMeta {
-  const span = (item: { position: { start: { offset: number }; end: { offset: number } } }): Span => ({ from: item.position.start.offset, to: item.position.end.offset });
-  const linked = (link: { link: string; original: string; displayText?: string; position: { start: { offset: number }; end: { offset: number } } }) => ({
+  const span = (item: CacheItem): Span => ({ from: item.position.start.offset, to: item.position.end.offset });
+  const linked = (link: ReferenceCache) => ({
     ...span(link),
     link: link.link,
     original: link.original,
@@ -208,12 +208,15 @@ function metaOf(cache: CachedMetadata | null, text: string): NoteMeta {
     sections: (cache?.sections ?? []).map((section) => ({ ...span(section), type: section.type })),
     links: (cache?.links ?? []).map(linked),
     embeds: (cache?.embeds ?? []).map(linked),
-    tags: (cache?.tags ?? []).map((tag) => ({ ...span(tag), tag: tag.tag })),
+    tags: (cache?.tags ?? []).map(span),
     footnotes: (cache?.footnotes ?? []).map((note) => ({ ...span(note), id: note.id })),
     footnoteRefs: (cache?.footnoteRefs ?? []).map((ref) => ({ ...span(ref), id: ref.id })),
-    referenceLinks: (cache?.referenceLinks ?? []).map((definition) => ({ ...span(definition), id: definition.id, link: definition.link })),
+    referenceLinks: (cache?.referenceLinks ?? []).map((definition) => ({ ...span(definition), link: definition.link })),
   };
-  if ([...meta.links, ...meta.embeds].some((link) => text.slice(link.from, link.to) !== link.original)) {
+  const isStale =
+    [...meta.links, ...meta.embeds].some((link) => text.slice(link.from, link.to) !== link.original) ||
+    meta.tags.some((tag) => text.charAt(tag.from) !== "#");
+  if (isStale) {
     throw new Error("Obsidian has not read the note since it last changed. Build again in a moment.");
   }
   return meta;
@@ -629,7 +632,7 @@ function putBackWritten(host: HTMLElement, pieces: Piece[]): void {
 const hasScheme = (address: string): boolean => /^[a-z][a-z0-9+.-]*:/i.test(address);
 
 /** The file a link of a note leads to, or null */
-function fileOf(link: string, sourcePath: string, app: App): TFile | null {
+export function fileOf(link: string, sourcePath: string, app: App): TFile | null {
   if (link === "") {
     return app.vault.getFileByPath(sourcePath);
   }
@@ -638,11 +641,7 @@ function fileOf(link: string, sourcePath: string, app: App): TFile | null {
     return found;
   }
   // A link of Markdown has its spaces written as %20
-  try {
-    return app.metadataCache.getFirstLinkpathDest(decodeURIComponent(link), sourcePath);
-  } catch {
-    return null;
-  }
+  return app.metadataCache.getFirstLinkpathDest(decoded(link), sourcePath);
 }
 
 /** A link with the words of `words`: to a note of the site, to a file of it, out of the site, or to nothing that the site has */
@@ -950,7 +949,7 @@ async function drawEmbed(drawing: Drawing, piece: Extract<Piece, { kind: "embed"
     embed.createEl("iframe", { cls: "v2s-pdf", attr: { src: asset, title: name, [MADE]: "" } });
     return embed;
   }
-  // A canvas, a base or another file: it is part of the site, so there is a link to it
+  // A file of another kind: it is part of the site, so there is a link to it
   const embed = createSpan({ cls: "internal-embed file-embed mod-generic is-loaded" });
   embed.createEl("a", { cls: "internal-link", text: name, attr: { href: asset, target: "_blank", [MADE]: "" } });
   return embed;
@@ -1152,10 +1151,10 @@ function dropOtherAddresses(host: HTMLElement, context: RenderContext): void {
         if (!addresses.every((address) => isGood(address) || isPicture(address))) {
           el.removeAttribute(attribute.name);
         }
-      } else if (name === "style" && attribute.value.toLowerCase().includes("url(")) {
+      } else if (name === "style" && /url\(|image-set\(/i.test(attribute.value)) {
         el.setAttribute(
           attribute.name,
-          attribute.value.replace(URL_IN_STYLE, (whole, double: string | undefined, single: string | undefined, bare: string | undefined) => {
+          withUrls(attribute.value).replace(URL_IN_STYLE, (whole, double: string | undefined, single: string | undefined, bare: string | undefined) => {
             const address = double ?? single ?? bare ?? "";
             return /^\s*https?:/i.test(address) || isPicture(address) ? whole : EMPTY_URL;
           }),
@@ -1179,14 +1178,7 @@ function emptyOut(el: Element): void {
  */
 export function resourceMap(app: App): (url: string) => string | null {
   const paths = new Map<string, string>();
-  const key = (url: string): string => {
-    const plain = url.split("?")[0] ?? "";
-    try {
-      return decodeURIComponent(plain);
-    } catch {
-      return plain;
-    }
-  };
+  const key = (url: string): string => decoded(url.split("?")[0] ?? "");
   for (const file of app.vault.getFiles()) {
     paths.set(key(app.vault.getResourcePath(file)), file.path);
   }

@@ -65,13 +65,13 @@ const META: NoteMeta = {
     { link: "Other#Part", original: "![[Other#Part]]", displayText: "Other > Part", from: 299, to: 314 },
     { link: "pic.png", original: "![[pic.png|300]]", displayText: "300", from: 315, to: 331 },
   ],
-  tags: [{ tag: "#tag", from: 81, to: 85 }],
+  tags: [{ from: 81, to: 85 }],
   footnotes: [
     { id: "[inline1", from: 101, to: 112 },
     { id: "1", from: 412, to: 427 },
   ],
   footnoteRefs: [{ id: "1", from: 90, to: 94 }],
-  referenceLinks: [{ id: "r", link: "https://example.com", from: 429, to: 453 }],
+  referenceLinks: [{ link: "https://example.com", from: 429, to: 453 }],
 };
 
 /** A note that Obsidian says nothing of */
@@ -176,10 +176,7 @@ describe("prepareSource", () => {
     const meta: NoteMeta = {
       ...EMPTY,
       links: [link("B"), link("C"), link("D"), link("E")],
-      tags: [
-        { ...span("#t"), tag: "#t" },
-        { ...span("#u"), tag: "#u" },
-      ],
+      tags: [span("#t"), span("#u")],
       footnotes: [{ ...span("[^a]: Says [[B]] and $y$ with #t."), id: "a" }],
       footnoteRefs: [
         { ...span("[^a]"), id: "a" },
@@ -198,6 +195,39 @@ describe("prepareSource", () => {
       { kind: "link", link: "E", written: "[[E]]" },
     ]);
     assert.deepEqual(notes, [{ number: 1, markdown: `Says [B](${LINK_BASE}2) and ${tokenOf(3)} with ${tokenOf(4)}.` }]);
+  });
+
+  it("takes out a block of code in the text of a footnote, on its first line too", () => {
+    const first = "[^a]: Says\n\n    ```query\n    secret\n    ```\n    after\n    - item\n      ```js\n      x\n      ```";
+    const second = "[^b]: ```base\n    y\n    ```";
+    const text = `Intro [^a] and [^b].\n\n${first}\n${second}\n\nEnd\n\n    \`\`\`\n`;
+    const span = (words: string): Span => ({ from: text.indexOf(words), to: text.indexOf(words) + words.length });
+    const { pieces, notes } = prepareSource(text, {
+      ...EMPTY,
+      footnotes: [
+        { ...span(first), id: "a" },
+        { ...span(second), id: "b" },
+      ],
+      footnoteRefs: [
+        { ...span("[^a]"), id: "a" },
+        { ...span("[^b]"), id: "b" },
+      ],
+    });
+    assert.deepEqual(pieces.slice(2), [
+      { kind: "code", lang: "query", code: "secret" },
+      { kind: "code", lang: "js", code: "x" },
+      { kind: "code", lang: "base", code: "y" },
+    ]);
+    assert.deepEqual(
+      notes.map((note) => note.markdown),
+      [`Says\n\n\`\`\`\n${tokenOf(2)}\n.\n\`\`\`\nafter\n- item\n  \`\`\`\n  ${tokenOf(3)}\n  .\n  \`\`\``, `\`\`\`\n${tokenOf(4)}\n.\n\`\`\``],
+    );
+  });
+
+  it("leaves what looks like a callout in a block of HTML as it is", () => {
+    const text = "<div>\n> [!note] x\n</div>\n\n> [!tip] y\n";
+    const { pieces } = prepareSource(text, { ...EMPTY, sections: [{ type: "html", from: 0, to: text.indexOf("\n\n") }] });
+    assert.deepEqual(pieces, [{ kind: "callout", type: "tip", fold: "", metadata: "" }]);
   });
 });
 

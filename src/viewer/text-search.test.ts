@@ -27,7 +27,6 @@ describe("TextSearch", () => {
     search.run();
     assert.equal(search.done, true);
     assert.deepEqual(places(search), ["a:0", "a:2", "c:1"]);
-    assert.deepEqual(search.matches[1]?.first, { start: 0, end: 5 });
     assert.equal(search.total, 3);
     assert.deepEqual(
       search.found.map((found) => found.id),
@@ -124,14 +123,12 @@ describe("isNarrower", () => {
 
   it("narrows a plain query typed on, with the same switch for the case", () => {
     assert.equal(isNarrower(query("kafka"), query("kaf")), true);
-    assert.equal(isNarrower(query("kafka"), query("kafka")), true);
     assert.equal(isNarrower(query("kafka", false, true), query("kaf")), false);
     assert.equal(isNarrower(query("kaf"), query("kafka")), false);
     assert.equal(isNarrower(query("kafka"), query(" ")), false);
   });
 
-  it("narrows a regular expression only by the same one", () => {
-    assert.equal(isNarrower(query("ka.ka", true), query("ka.ka", true)), true);
+  it("never narrows a regular expression", () => {
     assert.equal(isNarrower(query("ka.kas", true), query("ka.ka", true)), false);
   });
 });
@@ -203,7 +200,7 @@ describe("SearchRunner", () => {
   });
 
   it("goes on when a part it waits for arrives", async () => {
-    const waiting: Part[] = [notes[0], undefined];
+    const waiting: Part[] = [notes[0], undefined, undefined];
     let listed = 0;
     const runner = new SearchRunner({ partOf: (part) => waiting[part], partCount: waiting.length, isLeftOut: () => false, listAgain: () => listed++ }, 100);
     try {
@@ -214,6 +211,13 @@ describe("SearchRunner", () => {
       assert.equal(first.search.isWaiting, true);
       assert.equal(first.search.matches.length, 2);
       waiting[1] = notes[1];
+      waiting[2] = undefined;
+      runner.arrived();
+      // Listed at once, however short ago the last list was: the next part may be long in coming
+      assert.equal(first.search.isWaiting, true);
+      assert.equal(first.search.matches.length, 3);
+      assert.equal(listed, 1);
+      waiting[2] = [];
       runner.arrived();
       assert.equal(first.search.done, true);
       assert.equal(first.search.total, 3);

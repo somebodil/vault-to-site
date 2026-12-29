@@ -16,7 +16,7 @@ export interface GraphView {
   /** Draws these notes and the links between them. `focus` is the note that is open. */
   show(ids: readonly string[], focus: string | null): void;
   /** Reads the colors again, after the look changed */
-  repaint(): void;
+  repaint: () => void;
   /** Stops what runs in the background */
   stop(): void;
 }

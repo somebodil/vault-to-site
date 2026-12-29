@@ -34,13 +34,13 @@ export interface NoteMeta {
   links: (Span & { link: string; original: string; displayText: string })[];
   /** Embeds: `![[x]]`, `![words](x)` */
   embeds: (Span & { link: string; original: string; displayText: string })[];
-  tags: (Span & { tag: string })[];
+  tags: Span[];
   /** The text of each footnote: `[^id]: text` with the lines that go on with it, and `^[text]` in a line */
   footnotes: (Span & { id: string })[];
   /** Each `[^id]` in the text */
   footnoteRefs: (Span & { id: string })[];
   /** The definitions of reference links: `[id]: address` */
-  referenceLinks: (Span & { id: string; link: string })[];
+  referenceLinks: (Span & { link: string })[];
 }
 
 /** What a token or an address of the build stands for */
@@ -109,7 +109,8 @@ export function prepareSource(text: string, meta: NoteMeta, range?: Span): Prepa
     const start = text.lastIndexOf("\n", block.from - 1) + 1;
     return !/^ {0,3}(?:`{3,}|~{3,})/.test(text.slice(start, start + 100));
   });
-  const blocks = findBlocks(text, body).filter((block) => !indented.some((code) => block.from >= code.from && block.from < code.to));
+  const paragraphNotes = meta.footnotes.filter((note) => text.startsWith("[^", note.from));
+  const blocks = findBlocks(text, body, paragraphNotes).filter((block) => !indented.some((code) => block.from >= code.from && block.from < code.to));
   for (const block of blocks) {
     const piece: Piece =
       block.kind === "math" ? { kind: "math", tex: block.content, display: true, isBlock: true } : block.isEmpty ? { kind: "code", lang: block.lang, code: "", isEmpty: true } : { kind: "code", lang: block.lang, code: block.content };
@@ -130,8 +131,8 @@ export function prepareSource(text: string, meta: NoteMeta, range?: Span): Prepa
     const stub = (token: string): string => lines.map((line, at) => (at > 0 && isBlank(line) ? line : (/^\s*/.exec(line)?.[0] ?? "") + (at === 0 ? token : "."))).join("\n");
     edits.push({ from, to: block.to, piece: { kind: "code", lang: "", code }, insert: (n) => stub(tokenOf(n)) });
   }
-  // The blocks are in the order of the note and do not overlap: of those that start before a span ends, only the last can reach into it
-  const isInBlock = (span: Span): boolean => (blocks[firstFrom(blocks, span.to) - 1]?.to ?? -1) > span.from;
+  // The blocks are in the order of the note and do not overlap: of those that start before a span, only the last can reach into it
+  const isInBlock = (span: Span): boolean => (blocks[firstFrom(blocks, span.from + 1) - 1]?.to ?? -1) > span.from;
   const ownLines: Span[] = [...blocks, ...codeSections];
 
   for (const note of meta.footnotes) {
@@ -199,7 +200,7 @@ export function prepareSource(text: string, meta: NoteMeta, range?: Span): Prepa
   for (const math of findMath(text, body, taken, meta.sections)) {
     edits.push({ from: math.from, to: math.to, piece: { kind: "math", tex: math.tex, display: math.display, isBlock: false }, insert: tokenOf });
   }
-  for (const callout of findCallouts(text, body, ownLines)) {
+  for (const callout of findCallouts(text, body, [...ownLines, ...html])) {
     edits.push({ from: callout.from, to: callout.to, piece: { kind: "callout", type: callout.type, fold: callout.fold, metadata: callout.metadata }, insert: tokenOf });
     // The title is a paragraph of its own: the lines after it are the content
     edits.push({ from: callout.lineEnd, to: callout.lineEnd, piece: null, insert: () => "\n" + callout.prefix.trimEnd() });
@@ -426,6 +427,9 @@ interface Item {
   depth: number;
 }
 
+/** How far the later lines of a footnote are indented, which makes them part of it */
+const NOTE_INDENT = 4;
+
 /** What stands as a block of its own lines, and is drawn in the place of a fence: a block of code, or a formula */
 interface Block extends Span {
   kind: "code" | "math";
@@ -471,8 +475,12 @@ interface Block extends Span {
  * over a line that goes on with a paragraph: it ends only with a line that
  * breaks off a paragraph there (`breaksOff`), and in an item, with a line
  * after a blank line.
+ *
+ * The text of a footnote is as an item of a list that is indented 4 spaces.
+ *
+ * @param footnotes the footnotes that are written as a paragraph, `[^id]: ...`, as the metadata of Obsidian gives them
  */
-export function findBlocks(text: string, span: Span): Block[] {
+export function findBlocks(text: string, span: Span, footnotes: readonly Span[] = []): Block[] {
   const lines = linesOf(text, span);
   const blocks: Block[] = [];
   // The items of lists that the line before is in, the innermost last
@@ -499,7 +507,13 @@ export function findBlocks(text: string, span: Span): Block[] {
     // And those it starts, with what is in them on the same line
     let column = width;
     let marks = "";
-    for (const found of rest.matchAll(/([-+*]|\d{1,9}[.)])([ \t]+)/gy)) {
+    const label = /^\[\^[^\]]*\]:[ \t]*/.exec(rest)?.[0];
+    if (label !== undefined && footnotes.some((note) => note.from >= line.from && note.from < line.from + line.text.length)) {
+      column = NOTE_INDENT;
+      items.push({ mark: width, column, depth: start.depth });
+      marks = label;
+    }
+    for (const found of rest.slice(marks.length).matchAll(/([-+*]|\d{1,9}[.)])([ \t]+)/gy)) {
       const after = column + (found[1] ?? "").length;
       const reached = widthOf(found[2] ?? "", after);
       items.push({ mark: column, column: reached - after > 4 ? after + 1 : reached, depth: start.depth });

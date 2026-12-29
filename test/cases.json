@@ -80,7 +80,11 @@
     "- a\n  ```\n  y\n\n\n- b\n",
     "> ```\n> a\n>\nb\n",
     "- a\n  ```\n  y\n  \n- b\n",
-    "- a\n  - c\n    ```\n    y\n\n- b\n"
+    "- a\n  - c\n    ```\n    y\n\n- b\n",
+    "x[^1]\n\n[^1]: a\n\n    ```\n    y\n    ```\n    b\n",
+    "x[^1]\n\n[^1]: a\n    - b\n      ```\n      y\n      ```\n",
+    "x[^1]\n\n[^1]: ```\n    y\n    ```\n\nafter\n",
+    "x[^1]\n\n[^1]: a\n\n    $$\n    y\n    $$\n"
   ],
   "differs": {
     "77": "A block of code in an item that is not closed, then two blank lines and an item: Obsidian keeps one of the blank lines in the code, and the build both"

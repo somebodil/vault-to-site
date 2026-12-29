@@ -93,7 +93,7 @@ export class Pictures {
       const bytes = new Uint8Array(await source.arrayBuffer());
       const said = readJpeg(bytes);
       if (said !== null && !said.isTurned && (said.colors === 1 || said.colors === 3)) {
-        return this.write(`/Width ${String(said.width)}/Height ${String(said.height)}/ColorSpace/Device${said.colors === 1 ? "Gray" : "RGB"}/BitsPerComponent 8/Filter/DCTDecode`, bytes, true);
+        return this.write(`/Width ${String(said.width)}/Height ${String(said.height)}/ColorSpace/Device${said.colors === 1 ? "Gray" : "RGB"}/BitsPerComponent 8/Filter/DCTDecode`, bytes);
       }
     }
     const size = isLarger || isDrawing || own.width === 0 ? wanted : { width: own.width, height: own.height };
@@ -121,22 +121,23 @@ export class Pictures {
     const isPhoto = isOpaque && (source?.type === "image/jpeg" || source?.type === "image/webp" || source?.type === "image/avif");
     let written: Picture;
     if (isPhoto) {
-      written = await this.write(`${base}/ColorSpace/DeviceRGB/Filter/DCTDecode`, await asPhoto(), true);
+      written = await this.write(`${base}/ColorSpace/DeviceRGB/Filter/DCTDecode`, await asPhoto());
     } else {
       const params = (channels: number): string => `/DecodeParms<</Predictor 15/Colors ${String(channels)}/Columns ${String(size.width)}>>`;
       const mask = isOpaque ? "" : `/SMask ${String(await this.file.addStream(`/Type/XObject/Subtype/Image${base}/ColorSpace/DeviceGray${params(1)}`, filtered(cover, size.width, size.height, 1)))} 0 R`;
       const exact = await deflate(filtered(colors, size.width, size.height, 3));
       // A photo that came as a PNG is as good as a JPEG, and a fraction of the size
       const photo = isOpaque && exact.length > LARGE ? await asPhoto() : exact;
-      written = photo.length * 4 < exact.length ? await this.write(`${base}/ColorSpace/DeviceRGB/Filter/DCTDecode`, photo, true) : await this.write(`${base}/ColorSpace/DeviceRGB${mask}${params(3)}/Filter/FlateDecode`, exact, true);
+      written = photo.length * 4 < exact.length ? await this.write(`${base}/ColorSpace/DeviceRGB/Filter/DCTDecode`, photo) : await this.write(`${base}/ColorSpace/DeviceRGB${mask}${params(3)}/Filter/FlateDecode`, exact);
     }
     // The browser of a phone gives all canvases together only so much room
     canvas.width = canvas.height = 0;
     return written;
   }
 
-  private async write(entries: string, bytes: Uint8Array, isPacked: boolean): Promise<Picture> {
-    const number = await this.file.addStream(`/Type/XObject/Subtype/Image${entries}`, bytes, isPacked);
+  /** @param bytes packed already, as the entries say */
+  private async write(entries: string, bytes: Uint8Array): Promise<Picture> {
+    const number = await this.file.addStream(`/Type/XObject/Subtype/Image${entries}`, bytes, true);
     return { name: `P${String(++this.count)}`, number };
   }
 }

@@ -63,6 +63,13 @@ describe("givenProblems", () => {
     );
   });
 
+  it("finds nothing wrong where there is no file, and says when a file cannot be read or holds no settings", () => {
+    assert.deepEqual(givenProblems(null), []);
+    for (const given of [undefined, [], "exclude", 5]) {
+      assert.deepEqual(givenProblems(given), ["The settings, data.json, are not a JSON object."]);
+    }
+  });
+
   it("names a key that is not a setting", () => {
     assert.deepEqual(givenProblems({ exlude: "^Private/", ticks: { on: [""] } }), [
       '"exlude" is not a setting: the settings are ticks, exclude, include, properties, only, extra, snippets, pdf, pdfProperties, format, zip, folder, password and salt.',

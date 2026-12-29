@@ -1,4 +1,5 @@
 import type { NotePage, SearchPart } from "../site-format.ts";
+import { severalAtATime } from "../build/workers.ts";
 import { missingParts, type Haystack } from "./find.ts";
 import type { Part } from "./text-search.ts";
 
@@ -110,30 +111,16 @@ export function createStore(read: (path: string) => Promise<unknown>, partCount:
     onPart = told;
     // A few at a time, in the order of their numbers: a search goes through them in that order. Each part
     // is waited for by itself: one that cannot be loaded does not end the wait for the others.
-    const next = (): Promise<void> => {
-      const part = missing.shift();
-      if (part === undefined) {
-        return Promise.resolve();
+    void severalAtATime(missing.length, PARTS_AT_A_TIME, async (at) => {
+      const part = missing[at];
+      const notes = readPart(await read(`data/s/${String(part)}.html`).catch(() => null));
+      if (notes === null) {
+        failedParts.add(part);
+      } else {
+        textParts[part] = notes;
       }
-      return read(`data/s/${String(part)}.html`)
-        .then(
-          (data) => {
-            const notes = readPart(data);
-            if (notes !== null) {
-              textParts[part] = notes;
-            }
-          },
-          () => undefined,
-        )
-        .then(() => {
-          if (textParts[part] === undefined) {
-            failedParts.add(part);
-          }
-          told.forEach((tell) => tell());
-        })
-        .then(next);
-    };
-    void Promise.all(Array.from({ length: Math.min(PARTS_AT_A_TIME, missing.length) }, next)).then(() => {
+      told.forEach((tell) => tell());
+    }).finally(() => {
       onPart = null;
     });
   };

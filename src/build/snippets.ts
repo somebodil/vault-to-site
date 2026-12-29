@@ -1,5 +1,5 @@
 import { rewriteCss } from "./css.ts";
-import { EMPTY_URL, fileOfData, URL_IN_CSS } from "./styles.ts";
+import { EMPTY_URL, fileOfData, URL_IN_CSS, withUrls } from "./styles.ts";
 
 /**
  * CSS snippets in a site: the style sheets of the vault that the setting
@@ -107,7 +107,7 @@ export async function chooseSnippets(app: object, files: SnippetFiles, value: st
       .map((path) => path.slice(path.lastIndexOf("/") + 1))
       .filter((file) => !file.startsWith(".") && file.endsWith(".css"))
       .map((file) => file.slice(0, -".css".length))
-      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      .sort();
   }
   return { names, paths: names.map((name) => normalize(`${folder}/${name}.css`)), without: [] };
 }
@@ -141,7 +141,7 @@ export interface SnippetSheet {
  */
 export function snippetSheet(text: string, isOpen = true): SnippetSheet {
   const resources: SnippetSheet["resources"] = [];
-  const css = rewriteCss(text).replace(URL_IN_CSS, (whole, double: string | undefined, single: string | undefined, bare: string | undefined) => {
+  const css = withUrls(rewriteCss(text)).replace(URL_IN_CSS, (whole, double: string | undefined, single: string | undefined, bare: string | undefined) => {
     const address = (double ?? single ?? bare ?? "").trim();
     if (address === "" || address.startsWith("#")) {
       return whole;

@@ -101,7 +101,7 @@ export default class VaultToSitePlugin extends Plugin {
 
   /** Reads the settings as they are saved when the build starts, so that what was written there for this build is what it goes by */
   private async buildSaved(): Promise<string> {
-    return buildSaved(this.app, async () => ((await this.loadData()) as unknown) ?? {}, this.manifest.version, async (salt) => {
+    return buildSaved(this.app, () => this.loadData() as Promise<unknown>, this.manifest.version, async (salt) => {
       // With the settings as the file has them now: what a program wrote there right before this build may not
       // have reached the plugin yet, and would be written over with what was there before it
       await this.readData();

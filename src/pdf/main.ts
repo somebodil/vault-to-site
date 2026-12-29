@@ -1,6 +1,7 @@
 import { decompress } from "brotli/decompress";
 import { fromBase64 } from "../lock.ts";
 import { SITE_FONT } from "../site-format.ts";
+import { pageOrigin } from "../viewer/origin.ts";
 import { addressString, num, PdfFile, textString } from "./file.ts";
 import { variableFont } from "./font.ts";
 import type { PdfJob, PdfNews } from "./job.ts";
@@ -38,7 +39,7 @@ const ROOM = PAPER.height - PAPER.top - PAPER.bottom;
 const POINT = 0.75;
 
 const say = (news: PdfNews): void => {
-  window.parent.postMessage(news, window.location.protocol === "file:" ? "*" : window.location.origin);
+  window.parent.postMessage(news, pageOrigin());
 };
 
 /** Lets the page of the site do what waits, as showing how far this is: both run one after the other */
@@ -213,11 +214,10 @@ async function make(job: PdfJob): Promise<Blob> {
   };
 
   const alphas = new Map<number, number>();
-  // A mark is on the pages its place is on. They come in their order of the note, which is nearly that of the pages.
-  const sheets = pages.map(() => new Sheet());
   for (const [at, page] of pages.entries()) {
-    const sheet = sheets[at];
+    const sheet = new Sheet();
     const head = page.repeat === null ? 0 : page.repeat.bottom - page.repeat.top;
+    /** Paints the marks between two places of the note, `down` from the top of the page */
     const paint = (top: number, bottom: number, down: number): void => {
       [sheet.top, sheet.bottom, sheet.shift] = [top, bottom, top - down];
       for (const mark of marks) {

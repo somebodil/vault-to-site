@@ -60,6 +60,7 @@ const NOTES: Record<string, string> = {
   "Links.md": [
     "---",
     "pdf: true",
+    "position: first",
     "---",
     "# Links",
     "",
@@ -71,7 +72,11 @@ const NOTES: Record<string, string> = {
     "",
     '<img src="picture.svg" alt="in HTML">',
     "",
-    "[^1]: The footnote.",
+    "[^1]: The footnote, with what a search finds:",
+    "",
+    "    ```query",
+    "    answer",
+    "    ```",
     "",
   ].join("\n"),
 };
@@ -293,6 +298,14 @@ describe(`vault-to-site in Obsidian ${VERSION}`, () => {
     const picture = Object.values(index.files).find((file: FileEntry) => file.p === "picture.svg");
     assert.ok(picture !== undefined, "the picture is in the site");
     assert.equal((links.match(new RegExp(`<img[^>]* src="${picture.a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`, "g")) ?? []).length, 2, "the embed and the picture of HTML");
+  });
+
+  it("shows a property of any name, and empties a block of Obsidian's own in a footnote as well", () => {
+    assert.deepEqual(pageOf.get("Links.md")?.props.map(([key, value]) => [key, value]), [
+      ["pdf", true],
+      ["position", "first"],
+    ]);
+    assert.match(html("Links.md"), /<div[^>]* class="block-language-query v2s-left-out"[^>]*><\/div>/);
   });
 
   it("gives as PDFs the notes that a path or a property names, and has what makes them only where there is one", () => {

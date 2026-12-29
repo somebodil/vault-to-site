@@ -7,7 +7,7 @@ import { signatureOf, type Choice, type VaultFile } from "../select/choose.ts";
 import { parseExcludeRules } from "../select/exclude.ts";
 import { propertyProblems } from "../select/properties.ts";
 import { missingLeftOut, setTick } from "../select/ticks.ts";
-import { placeOf, type Settings } from "../settings.ts";
+import { placeOf, type Settings, type TextSetting } from "../settings.ts";
 import { TickTree } from "./tick-tree.ts";
 
 /** What the dialog needs of the plugin */
@@ -102,7 +102,7 @@ export class BuildModal extends Modal {
       if (gone.length > 0) {
         summary.createDiv({ cls: "vault-to-site-warning", text: goneWarning(gone) });
       }
-      review?.setDisabled(invalid.length > 0 || choice.notes.length + choice.files.length === 0);
+      review?.setDisabled(invalid.length > 0 || choice.notes.length === 0);
     };
 
     /** After typing: the vault is worked through once the keys have stopped, not at each of them */
@@ -124,7 +124,7 @@ export class BuildModal extends Modal {
     };
 
     /** An input of a rule: what is typed is kept, and an input that does not work is marked, until it is corrected */
-    const ruleInput = (input: TextComponent | TextAreaComponent, key: "exclude" | "properties" | "include" | "only" | "extra" | "pdf" | "pdfProperties", isBroken?: (value: string) => boolean): void => {
+    const ruleInput = (input: TextComponent | TextAreaComponent, key: TextSetting, isBroken?: (value: string) => boolean): void => {
       input.setValue(this.settings[key]);
       const mark = (): void => {
         if (isBroken !== undefined) {
@@ -280,10 +280,6 @@ export class BuildModal extends Modal {
       text.onChange((value) => {
         this.change((settings) => {
           settings.password = value;
-          // The salt is made once and stays: with it, a file that has not changed is the same locked file in the next build
-          if (value !== "" && settings.salt === "") {
-            settings.salt = newSalt();
-          }
         });
         sayLock();
       });
@@ -441,7 +437,7 @@ export class BuildModal extends Modal {
         button
           .setButtonText("Build")
           .setCta()
-          .setDisabled(choice.notes.length + choice.files.length === 0)
+          .setDisabled(choice.notes.length === 0)
           .onClick(() => void this.showBuild(signatureOf(choice))),
       );
   }
@@ -455,6 +451,12 @@ export class BuildModal extends Modal {
     }
     this.building = true;
     this.stop = { now: false };
+    if (this.settings.password !== "" && this.settings.salt === "") {
+      // Made once and kept: with it, a file that has not changed is the same locked file in the next build
+      this.change((settings) => {
+        settings.salt = newSalt();
+      });
+    }
     const { contentEl } = this;
     contentEl.empty();
     this.setTitle("Building the site");

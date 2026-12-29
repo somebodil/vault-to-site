@@ -47,12 +47,7 @@ body.v2s {
   overflow: visible;
 }
 
-.v2s-paper .markdown-embed .markdown-preview-view {
-  padding: 0;
-}
-
 .v2s-paper .copy-code-button,
-.v2s-paper .markdown-embed-link,
 .v2s-paper .callout-fold,
 .v2s-paper .metadata-properties-heading .collapse-indicator,
 .v2s-paper .pele-zoom,

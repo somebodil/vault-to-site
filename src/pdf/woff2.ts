@@ -63,7 +63,7 @@ const TAGS =
   "cmap head hhea hmtx maxp name OS/2 post cvt_ fpgm glyf loca prep CFF_ VORG EBDT EBLC gasp hdmx kern LTSH PCLT VDMX vhea vmtx BASE GDEF GPOS GSUB EBSC JSTF MATH CBDT CBLC COLR CPAL SVG_ sbix acnt avar bdat bloc bsln cvar fdsc feat fmtx fvar gvar hsty just lcar mort morx opbd prop trak Zapf Silf Glat Gloc Feat Sill".split(" ");
 
 /** A part of an outline that is another glyph, moved and maybe scaled */
-export interface Component {
+interface Component {
   glyph: number;
   /** a b c d of its scale, and how far it is moved */
   scale: [number, number, number, number];
@@ -86,7 +86,6 @@ export interface Outline {
 export interface FontFile {
   /** The tables as they are, but for `glyf`, `loca` and `hmtx` */
   tables: Map<string, Uint8Array>;
-  glyphCount: number;
   /** The width of a glyph */
   advance(glyph: number): number;
   outline(glyph: number): Outline;
@@ -138,7 +137,7 @@ function readComponents(at: Reader): { components: Component[]; hasInstructions:
  * of all glyphs lie apart, each kind in a stream. Where each glyph starts in
  * each stream is found once, for all of them.
  */
-function outlines(table: Uint8Array): { glyphCount: number; outline: (glyph: number) => Outline } {
+function outlines(table: Uint8Array): (glyph: number) => Outline {
   const head = new Reader(table);
   head.at = 4;
   const glyphCount = head.u16();
@@ -152,8 +151,7 @@ function outlines(table: Uint8Array): { glyphCount: number; outline: (glyph: num
   }
   const [contoursAt = 0, pointsAt = 0, flagsAt = 0, glyphsAt = 0, compositesAt = 0] = starts;
   const contours = new Int16Array(glyphCount);
-  const places = [new Uint32Array(glyphCount), new Uint32Array(glyphCount), new Uint32Array(glyphCount)] as const;
-  const [ownPoints, ownFlags, ownGlyph] = places;
+  const [ownPoints, ownFlags, ownGlyph] = [new Uint32Array(glyphCount), new Uint32Array(glyphCount), new Uint32Array(glyphCount)] as const;
   const counts = new Reader(table, contoursAt);
   const points = new Reader(table, pointsAt);
   const triplets = new Reader(table, glyphsAt);
@@ -233,7 +231,7 @@ function outlines(table: Uint8Array): { glyphCount: number; outline: (glyph: num
     }
     return made;
   };
-  return { glyphCount, outline };
+  return outline;
 }
 
 /** @param unpack undoes the compression of WOFF2, which is Brotli */
@@ -274,11 +272,10 @@ export function readWoff2(bytes: Uint8Array, unpack: (packed: Uint8Array) => Uin
   if (glyf === undefined || !isGlyfChanged || widths === undefined || hhea === undefined) {
     throw new Error("The font has no outlines that can be read.");
   }
-  const { glyphCount, outline } = outlines(glyf);
+  const outline = outlines(glyf);
   const widthCount = new Reader(hhea, 34).u16();
   return {
     tables,
-    glyphCount,
     outline,
     advance(glyph) {
       const own = Math.min(glyph, widthCount - 1);

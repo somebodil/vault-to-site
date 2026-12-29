@@ -1,6 +1,6 @@
 import { readNoteAddress } from "../site-format.ts";
 import { el } from "../viewer/dom.ts";
-import { classesOf, findHeading, noteBlocks, noteNodes, propertiesView } from "../viewer/note.ts";
+import { classesOf, findHeading, headingText, noteBlocks, noteNodes, ownHeadings, propertiesView } from "../viewer/note.ts";
 import type { PdfJob } from "./job.ts";
 import type { Target } from "./sheet.ts";
 
@@ -17,8 +17,6 @@ const SMALLEST = 0.62;
 const WHOLE_WORDS = 0.84;
 /** A word this long is broken where it has to be, before a table is made smaller for it */
 const LONG_WORD = /[^\s]{28,}/;
-
-const HEADINGS = "h1, h2, h3, h4, h5, h6";
 
 export interface Paper {
   /** Holds the blocks of the note */
@@ -368,19 +366,18 @@ export async function layOut(job: PdfJob, own: string, width: number, edge: numb
   fitDiagrams(note);
   splitTexts(note);
 
-  const own1 = Array.from(note.querySelectorAll<HTMLElement>(HEADINGS)).filter((heading) => heading.closest(".markdown-embed") === null);
-  const textOf = (heading: HTMLElement): string => heading.getAttribute("data-heading") ?? heading.textContent.trim();
+  const headings = ownHeadings(note);
   const yOf = (element: Element): number => element.getBoundingClientRect().top;
   return {
     note,
     sourceOf: (image) => sources.get(image) ?? null,
-    headings: own1.map((heading) => ({ level: Number(heading.localName.charAt(1)), text: textOf(heading), element: heading })),
+    headings: headings.map((heading) => ({ level: Number(heading.localName.charAt(1)), text: headingText(heading), element: heading })),
     targetOf: (link) => {
       const address = (addressOf(link, "href") || addressOf(link, "xlink:href")).trim();
       if (address.startsWith("#/")) {
         const place = readNoteAddress(address);
         if (place.id === job.id) {
-          const heading = place.heading === "" ? null : findHeading(own1, textOf, place.heading);
+          const heading = place.heading === "" ? null : findHeading(headings, headingText, place.heading);
           return { y: heading === null ? 0 : yOf(heading) };
         }
         return job.site === null ? null : { address: job.site + address };

@@ -15,6 +15,14 @@ export function headingKey(heading: string): string {
     .trim();
 }
 
+export const HEADINGS = "h1, h2, h3, h4, h5, h6";
+
+/** The headings of the note itself, not those of notes embedded in it */
+export const ownHeadings = (root: ParentNode): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>(HEADINGS)).filter((heading) => heading.closest(".markdown-embed") === null);
+
+/** The text of a heading, as the outline and an address have it */
+export const headingText = (heading: Element): string => heading.getAttribute("data-heading") ?? (heading.textContent ?? "").trim();
+
 /**
  * The heading among these that a link names: the one written the same, and
  * without one, the first that is the same when compared loosely.

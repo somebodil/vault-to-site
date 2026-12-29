@@ -4,10 +4,11 @@
  * A page opened from a file may not read other files as data. What it may do
  * there is load a script that the page itself names, and show another file in
  * a frame. So `data/index.js`, the list of what there is, is a script that
- * index.html loads and that hands the list to `window.__site`. A note,
- * `data/n/<id>.html`, and a part of the text to search in, `data/s/<n>.html`,
- * are each a document of the data (`dataDocument`), loaded in a frame when it
- * is needed: `loadData` in viewer/dom.ts says how.
+ * index.html loads and that hands the list to `window.__site`. Everything
+ * else is a document of the data (`dataDocument`), loaded in a frame when it
+ * is needed (`loadData` in viewer/dom.ts says how): a note,
+ * `data/n/<id>.html`, a part of the text to search in, `data/s/<n>.html`, a
+ * copy of a picture (`PICTURE_COPIES`), and what a locked site has locked.
  */
 
 /** The name of a note or file, without its folder and without `.md` */
@@ -15,28 +16,43 @@ export function titleOf(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
 }
 
-/**
- * What a file is shown as, by its ending, as Obsidian shows it: a picture, a
- * sound, a video or a PDF. Null for any other file, which is linked to, and
- * for a file whose name has no ending, as one named `pdf`.
- */
-export function mediaKind(path: string): "image" | "audio" | "video" | "pdf" | null {
+/** The ending of the name of a file, in small letters, or empty for a name without one, as `pdf` */
+export function endingOf(path: string): string {
   const name = path.slice(path.lastIndexOf("/") + 1);
-  const dot = name.lastIndexOf(".");
-  if (dot === -1) {
-    return null;
-  }
-  const ending = name.slice(dot + 1).toLowerCase();
-  if (["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"].includes(ending)) {
-    return "image";
-  }
-  if (["mp3", "wav", "m4a", "ogg", "flac", "3gp"].includes(ending)) {
-    return "audio";
-  }
-  if (["mp4", "webm", "ogv", "mov", "mkv"].includes(ending)) {
-    return "video";
-  }
-  return ending === "pdf" ? "pdf" : null;
+  return name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toLowerCase() : "";
+}
+
+/** The files a site shows, as Obsidian does, by their endings: what a browser calls each */
+const MEDIA_TYPES = new Map([
+  ["png", "image/png"],
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["gif", "image/gif"],
+  ["webp", "image/webp"],
+  ["svg", "image/svg+xml"],
+  ["bmp", "image/bmp"],
+  ["avif", "image/avif"],
+  ["mp3", "audio/mpeg"],
+  ["wav", "audio/wav"],
+  ["m4a", "audio/mp4"],
+  ["ogg", "audio/ogg"],
+  ["flac", "audio/flac"],
+  ["3gp", "audio/3gpp"],
+  ["mp4", "video/mp4"],
+  ["webm", "video/webm"],
+  ["ogv", "video/ogg"],
+  ["mov", "video/quicktime"],
+  ["mkv", "video/x-matroska"],
+  ["pdf", "application/pdf"],
+]);
+
+/** What a browser calls a picture, a sound, a video or a PDF. Null for any other file. */
+export const mediaType = (path: string): string | null => MEDIA_TYPES.get(endingOf(path)) ?? null;
+
+/** What a file is shown as: a picture, a sound, a video or a PDF. Null for any other file, which is linked to. */
+export function mediaKind(path: string): "image" | "audio" | "video" | "pdf" | null {
+  const type = mediaType(path);
+  return type === null ? null : type === "application/pdf" ? "pdf" : (type.slice(0, type.indexOf("/")) as "image" | "audio" | "video");
 }
 
 /** A value of a property of a note */
@@ -173,7 +189,7 @@ export interface SiteGlobal {
 /**
  * A document of the data: a small page that holds `data` as JSON, and hands
  * it to the page of the site with the script `app/frame.js`. It lies two
- * folders down from the top of the site, in `data/n` or in `data/s`. A search
+ * folders down from the top of the site, in a folder of `data`. A search
  * engine is asked to leave it out: it is a part of a page, not one to show.
  *
  * In a locked site it holds text: what it would hold, or a file, locked and
@@ -214,15 +230,17 @@ export interface NotePlace {
   lines: LineSpan | null;
 }
 
+/** An address with its signs as they are, as a space for `%20`: as it was written, when it cannot be read so */
+export function decoded(address: string): string {
+  try {
+    return decodeURIComponent(address);
+  } catch {
+    return address;
+  }
+}
+
 /** Reads an address that `noteAddress` or `lineAddress` wrote */
 export function readNoteAddress(address: string): NotePlace {
-  const decoded = (text: string): string => {
-    try {
-      return decodeURIComponent(text);
-    } catch {
-      return text;
-    }
-  };
   const [, first = "", ...rest] = address.split("/");
   const named = /^(.*):L(\d+)(?:-L?(\d+))?$/.exec(first);
   if (named === null) {
@@ -253,6 +271,5 @@ export const ICON_NAMES = [
   "ban",
   "chevrons-down-up",
   "chevrons-up-down",
-  "lock",
   "file-down",
 ] as const;

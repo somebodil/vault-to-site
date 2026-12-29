@@ -22,8 +22,6 @@ export interface LineMatch {
   line: number;
   /** The line, as it is shown */
   text: string;
-  /** Where its first match is. A result is shown with the matches around it. */
-  first: Range;
 }
 
 /** The notes of a part of the text: undefined while it is on its way, null when it could not be loaded */
@@ -32,12 +30,9 @@ export type Part = readonly Haystack[] | null | undefined;
 /**
  * True if a search for a query needs to look only at the notes that a search
  * for the query of before found: what has the one has the other. That is so
- * for the same query, and for a plain query typed on from the one of before.
+ * for a plain query typed on from the one of before.
  */
 export function isNarrower(query: TextQuery, before: TextQuery): boolean {
-  if (sameQuery(query, before)) {
-    return true;
-  }
   return !query.regex && !before.regex && query.matchCase === before.matchCase && before.text.trim() !== "" && query.text.includes(before.text);
 }
 
@@ -189,12 +184,10 @@ export class TextSearch {
 
   /** Lists a line if it has a match. What the scan of a plain query finds always has one. */
   private list(hay: Haystack, line: number, text: string): void {
-    const first = this.matcher.first(text);
-    if (first === null) {
-      return;
+    if (this.matcher.test(text)) {
+      this.count(hay);
+      this.matches.push({ hay, line, text });
     }
-    this.count(hay);
-    this.matches.push({ hay, line, text, first });
   }
 
   private count(hay: Haystack): void {
@@ -361,7 +354,8 @@ export class SearchRunner {
       return;
     }
     const hasMore = search.matches.length > this.listed;
-    const isTime = search.matches.length >= this.limit || performance.now() - this.listedAt >= LIST_AGAIN_MS;
+    // A search that waits for the text may wait long: what it has is not held back
+    const isTime = search.isWaiting || search.matches.length >= this.limit || performance.now() - this.listedAt >= LIST_AGAIN_MS;
     if (this.givenUp !== null || (hasMore && isTime) || search.done) {
       this.host.listAgain();
     }

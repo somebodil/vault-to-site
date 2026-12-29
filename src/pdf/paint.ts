@@ -63,6 +63,12 @@ interface Edge {
   style: string;
 }
 
+/** How round the corners of a box are */
+function roundOf(rect: DOMRect, style: CSSStyleDeclaration, scale: number): number {
+  const said = style.borderTopLeftRadius;
+  return said.endsWith("%") ? (parseFloat(said) / 100) * Math.min(rect.width, rect.height) : parseFloat(said) * scale;
+}
+
 /** The box of an element: its ground and its edges */
 function boxMark(rect: DOMRect, style: CSSStyleDeclaration, { scale, alpha }: Around): Mark | null {
   const ground = withAlpha(readColor(style.backgroundColor), alpha);
@@ -75,8 +81,7 @@ function boxMark(rect: DOMRect, style: CSSStyleDeclaration, { scale, alpha }: Ar
   if ((!isSeen(ground) && edges.every((one) => one.width === 0)) || rect.width === 0 || (rect.height === 0 && edges.every((one) => one.width === 0))) {
     return null;
   }
-  const said = style.borderTopLeftRadius;
-  const round = said.endsWith("%") ? (parseFloat(said) / 100) * Math.min(rect.width, rect.height) : parseFloat(said) * scale;
+  const round = roundOf(rect, style, scale);
   const [first] = edges;
   const isEven = first.width > 0 && edges.every((one) => one.width === first.width && one.style === first.style && one.color.join() === first.color.join());
   return {
@@ -142,7 +147,7 @@ export function paintElement(element: Element, paint: Paint, marks: Mark[], arou
   const isHidden = style.visibility !== "visible";
   if (element instanceof SVGSVGElement) {
     if (!isHidden) {
-      paintDrawing(element, paint, marks, alpha);
+      paintDrawing(element, paint, marks, around.alpha);
     }
     return;
   }
@@ -168,7 +173,7 @@ export function paintElement(element: Element, paint: Paint, marks: Mark[], arou
       }
     }
     if (element instanceof HTMLImageElement) {
-      pictureMark(element, paint, marks, style);
+      pictureMark(element, paint, marks, style, inner);
       return;
     }
   }
@@ -196,7 +201,7 @@ function linkMark(rect: DOMRect, target: Target): Mark {
   };
 }
 
-function pictureMark(image: HTMLImageElement, paint: Paint, marks: Mark[], style: CSSStyleDeclaration): void {
+function pictureMark(image: HTMLImageElement, paint: Paint, marks: Mark[], style: CSSStyleDeclaration, { scale, alpha }: Around): void {
   const rect = image.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0 || image.naturalWidth === 0) {
     return;
@@ -213,7 +218,7 @@ function pictureMark(image: HTMLImageElement, paint: Paint, marks: Mark[], style
   const [across = 0.5, down = 0.5] = style.objectPosition.split(" ").map((part) => (part.endsWith("%") ? parseFloat(part) / 100 : 0));
   const x = rect.left + (rect.width - width) * across;
   const y = rect.top + (rect.height - height) * down;
-  const round = parseFloat(style.borderTopLeftRadius) || 0;
+  const round = roundOf(rect, style, scale);
   marks.push({
     top: rect.top,
     bottom: rect.bottom,
@@ -227,7 +232,7 @@ function pictureMark(image: HTMLImageElement, paint: Paint, marks: Mark[], style
           sheet.path(boxPath(x, y, width, height, round));
           sheet.say("W n");
         }
-        sheet.fillWith([0, 0, 0, Number(style.opacity) || 1]);
+        sheet.fillWith([0, 0, 0, alpha]);
         sheet.picture(shown, x, y, width, height);
       });
     },
@@ -241,7 +246,7 @@ const UNSEEN = new Set(["defs", "marker", "symbol", "style", "title", "desc", "m
 
 type Matrix = [a: number, b: number, c: number, d: number, e: number, f: number];
 
-const matrixOf = (said: DOMMatrixReadOnly | null): Matrix | null => (said === null ? null : [said.a, said.b, said.c, said.d, said.e, said.f]);
+const matrixOf = (said: DOMMatrixReadOnly): Matrix => [said.a, said.b, said.c, said.d, said.e, said.f];
 
 /** The numbers of a list, as the points of a polygon are written */
 const numbersOf = (written: string | null): number[] => (written ?? "").match(/[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi)?.map(Number) ?? [];
@@ -441,18 +446,18 @@ function paintDrawing(root: SVGSVGElement, paint: Paint, marks: Mark[], outer: n
       const shown = element.ownerDocument.getElementById(href.baseVal.slice(1));
       const place = (shown?.parentElement as SVGGraphicsElement | null | undefined)?.getScreenCTM?.();
       if (shown !== null && own !== null) {
-        const here = new DOMMatrix([own.a, own.b, own.c, own.d, own.e, own.f]).translate(x.baseVal.value, y.baseVal.value);
-        walk(shown, alpha, place === null || place === undefined ? here : here.multiply(new DOMMatrix([place.a, place.b, place.c, place.d, place.e, place.f]).inverse()));
+        const here = new DOMMatrix(matrixOf(own)).translate(x.baseVal.value, y.baseVal.value);
+        walk(shown, alpha, place === null || place === undefined ? here : here.multiply(new DOMMatrix(matrixOf(place)).inverse()));
       }
       return;
     }
     const shape = isHidden ? null : shapeOf(element as SVGGraphicsElement, style);
     if (shape !== null) {
-      const matrix = matrixOf(moved === null ? own : own === null ? moved : moved.multiply(own));
+      const matrix = moved === null ? own : own === null ? moved : moved.multiply(own);
       if (matrix !== null && shape.length > 0) {
         steps.push((sheet) => {
           sheet.apart(() => {
-            sheet.move(...matrix);
+            sheet.move(...matrixOf(matrix));
             paintShape(sheet, shape, element, style, alpha);
             if (style.markerStart !== "none" || style.markerMid !== "none" || style.markerEnd !== "none") {
               paintEnds(sheet, shape, element, style, alpha);
@@ -532,7 +537,7 @@ function paintDrawnText(element: SVGTextElement, paint: Paint, marks: Mark[], al
           top,
           bottom,
           paint(sheet) {
-            sheet.within([matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f], () => {
+            sheet.within(matrixOf(matrix), () => {
               if (turned === 0) {
                 mark.paint(sheet);
                 return;

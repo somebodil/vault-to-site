@@ -202,10 +202,7 @@ class Folders {
   }
 
   private async create(folder: string): Promise<void> {
-    const above = folder.lastIndexOf("/");
-    if (above > 0) {
-      await this.make(folder.slice(0, above));
-    }
+    await this.make(parentOf(folder) ?? "");
     if (await this.adapter.exists(folder)) {
       return;
     }

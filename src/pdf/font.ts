@@ -167,9 +167,6 @@ function spread(given: (number | null)[], own: readonly number[], ends: readonly
           } else {
             moved[point] = at <= low ? dLow : at >= high ? dHigh : dLow + ((dHigh - dLow) * (at - low)) / (high - low);
           }
-          if (from === to && point === from) {
-            break;
-          }
         }
       });
     }

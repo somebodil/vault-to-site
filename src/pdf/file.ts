@@ -63,7 +63,8 @@ export class PdfFile {
   }
 
   /** @param entries what is said of the bytes, but for how many they are */
-  async addStream(entries: string, bytes: Uint8Array, isPacked = false, number = this.reserve()): Promise<number> {
+  async addStream(entries: string, bytes: Uint8Array, isPacked = false): Promise<number> {
+    const number = this.reserve();
     const packed = isPacked ? bytes : await deflate(bytes);
     this.places[number - 1] = this.size;
     this.put(this.encoder.encode(`${String(number)} 0 obj\n<<${entries}${isPacked ? "" : "/Filter/FlateDecode"}/Length ${String(packed.length)}>>\nstream\n`));

@@ -136,7 +136,7 @@ function zoomDiagram(place: HTMLElement): Zoom | null {
   let scale = 0;
   let x = 0;
   let y = 0;
-  let size = place.clientWidth + place.clientHeight;
+  let size = 0;
   let controls: HTMLElement | null = null;
   const buttons = new Map<Button, HTMLButtonElement>();
 
@@ -144,6 +144,7 @@ function zoomDiagram(place: HTMLElement): Zoom | null {
   const canZoom = (): boolean => whole.width > 0 && fit() < 0.999;
   const now = (): number => (scale === 0 ? fit() : scale);
 
+  /** Asks the page for the sizes, unless the diagram is zoomed: then they are those of before */
   const measure = (): void => {
     if (scale !== 0) {
       return;
@@ -305,9 +306,7 @@ function zoomDiagram(place: HTMLElement): Zoom | null {
 
   /** Zooms to a scale, keeping the point of the diagram under a point of the screen where it is: the middle, to begin with */
   const zoomTo = (wanted: number, atX?: number, atY?: number): void => {
-    if (scale === 0) {
-      measure();
-    }
+    measure();
     if (!canZoom()) {
       return;
     }
@@ -371,6 +370,11 @@ function zoomDiagram(place: HTMLElement): Zoom | null {
   place.addEventListener("pointermove", (event) => {
     const last = pointers.get(event.pointerId);
     if (last === undefined) {
+      return;
+    }
+    if (event.pointerType === "mouse" && event.buttons === 0) {
+      // Let go outside the diagram, where nothing here heard it
+      lift(event);
       return;
     }
     if (pointers.size === 2) {
@@ -466,9 +470,7 @@ function zoomDiagram(place: HTMLElement): Zoom | null {
       return;
     }
     event.preventDefault();
-    if (scale === 0) {
-      measure();
-    }
+    measure();
     const step = Math.min(Math.max(-event.deltaY, -24), 24);
     zoomTo(now() * 2 ** (step * 0.02), event.clientX, event.clientY);
   };
@@ -476,9 +478,7 @@ function zoomDiagram(place: HTMLElement): Zoom | null {
   const onGestureStart = (event: Event): void => {
     if (canZoom()) {
       event.preventDefault();
-      if (scale === 0) {
-        measure();
-      }
+      measure();
       gestureFrom = now();
     }
   };

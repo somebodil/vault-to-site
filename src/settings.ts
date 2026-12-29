@@ -132,7 +132,11 @@ function samePaths(one: readonly string[], other: readonly string[]): boolean {
   return one.length === other.length && one.every((path, at) => path === other[at]);
 }
 
-const GIVEN_TEXTS: readonly string[] = ["exclude", "include", "properties", "only", "extra", "snippets", "pdf", "pdfProperties", "password", "salt"];
+/** The settings that are text, as it is typed */
+const TEXTS = ["exclude", "include", "properties", "only", "extra", "snippets", "pdf", "pdfProperties"] as const;
+export type TextSetting = (typeof TEXTS)[number];
+
+const GIVEN_TEXTS: readonly string[] = [...TEXTS, "password", "salt"];
 const GIVEN_PATHS: readonly string[] = ["zip", "folder"];
 
 /**
@@ -144,10 +148,18 @@ const GIVEN_PATHS: readonly string[] = ["zip", "folder"];
  * for what the plugin saved itself. Here it would be a rule that is passed
  * over in silence: with `"exlude"` for `"exclude"`, or a list where text is
  * read, the site would be built without the rule, and nobody looks it over.
+ *
+ * @param given what the file holds, as Obsidian read it: null when there is no file, and undefined for one that is not JSON
  */
-export function givenProblems(given: Record<string, unknown>): string[] {
+export function givenProblems(given: unknown): string[] {
+  if (given === null) {
+    return [];
+  }
+  if (typeof given !== "object" || Array.isArray(given)) {
+    return ["The settings, data.json, are not a JSON object."];
+  }
   const problems: string[] = [];
-  for (const [key, value] of Object.entries(given)) {
+  for (const [key, value] of Object.entries(given as Record<string, unknown>)) {
     if (key === "ticks") {
       if (typeof value !== "object" || value === null || Array.isArray(value)) {
         problems.push('"ticks" has to be an object with the lists "on" and "off", as {"on": [""]}.');
@@ -213,7 +225,7 @@ export function givenTicks(ticks: Ticks, normal: (path: string) => string, has: 
 /** Reads what was saved, and takes the default for what is missing or of the wrong kind */
 export function readSettings(saved: unknown): Settings {
   const data = (typeof saved === "object" && saved !== null ? saved : {}) as Record<string, unknown>;
-  const text = (key: "exclude" | "include" | "properties" | "only" | "extra" | "snippets" | "pdf" | "pdfProperties"): string => {
+  const text = (key: TextSetting): string => {
     const value = data[key];
     return typeof value === "string" ? value : DEFAULT_SETTINGS[key];
   };

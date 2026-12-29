@@ -1,10 +1,11 @@
 import type { PdfJob, PdfNews } from "../pdf/job.ts";
-import { type NotePage, PDF_FILE_PAGE, PDF_PAGE, type SiteIndex, titleOf } from "../site-format.ts";
-import { el, iconButton, loadData } from "./dom.ts";
+import { decoded, type NotePage, PDF_FILE_PAGE, PDF_PAGE, type SiteIndex, titleOf } from "../site-format.ts";
+import { el, iconButton, loadText } from "./dom.ts";
 import { severalAtATime } from "../build/workers.ts";
 import { fromBase64 } from "../lock.ts";
 import { kindOf, type LockedFiles } from "./lock.ts";
-import { noteNodes } from "./note.ts";
+import { readNote } from "../lines.ts";
+import { pageOrigin } from "./origin.ts";
 
 /**
  * The button that saves the note that is open as a PDF.
@@ -78,18 +79,21 @@ export function pdfButton(host: PdfHost): PdfButton {
     stop = () => ending.abort();
     started = performance.now();
     say(0);
+    // As it is when the reader asks: another note may be open once this one is read
+    const hidesProperties = host.hidesProperties();
+    /** Fails as soon as the reader stops it, whatever is still on its way */
+    const stopped = new Promise<never>((_resolve, reject) => signal.addEventListener("abort", () => reject(new Error("stopped"))));
     void (async () => {
       try {
-        const page = await host.note(id);
+        const page = await Promise.race([host.note(id), stopped]);
         if (page === null) {
           throw new Error("the note could not be loaded");
         }
-        const { pictures, names, missing } = await filesOf(page, host);
-        signal.throwIfAborted();
+        const { pictures, names, missing } = await Promise.race([filesOf(page, host, signal), stopped]);
         const job: PdfJob = {
           id,
           title,
-          note: host.hidesProperties() ? { ...page, props: [] } : page,
+          note: hidesProperties ? { ...page, props: [] } : page,
           icons: index.icons,
           viewClass: index.viewClass,
           sheets: sheetsOfPage(),
@@ -149,28 +153,25 @@ export function openAddress({ protocol, hostname, origin, pathname }: Pick<Locat
 }
 
 /** The pictures of a note as the files they are, and the names of its other files, by the address the note has them at */
-async function filesOf(page: NotePage, { index, locked }: PdfHost): Promise<{ pictures: Map<string, Blob>; names: Map<string, string>; missing: number }> {
+async function filesOf(page: NotePage, { index, locked }: PdfHost, signal: AbortSignal): Promise<{ pictures: Map<string, Blob>; names: Map<string, string>; missing: number }> {
   const files = new Map(Object.values(index.files).map((file) => [file.a, file]));
   const addresses = new Set<string>();
   const names = new Map<string, string>();
-  noteNodes(page.html, false, (root) => {
-    for (const element of Array.from(root.querySelectorAll("[src]"))) {
-      const address = element.getAttribute("src") ?? "";
-      const file = files.get(address) ?? files.get(decoded(address.split("#")[0] ?? ""));
-      if (file !== undefined) {
-        names.set(address, titleOf(file.p));
-      }
-      if (element.localName === "img" && !address.startsWith("data:")) {
-        addresses.add(address);
-      }
+  for (const element of Array.from(readNote(page.html).querySelectorAll("[src]"))) {
+    const address = element.getAttribute("src") ?? "";
+    const file = files.get(address) ?? files.get(decoded(address.split("#")[0] ?? ""));
+    if (file !== undefined) {
+      names.set(address, titleOf(file.p));
     }
-    // Only asked what it uses: nothing of it is fetched
-    root.replaceChildren();
-  });
+    if (element.localName === "img" && !address.startsWith("data:")) {
+      addresses.add(address);
+    }
+  }
   const pictures = new Map<string, Blob>();
   let missing = 0;
   const wanted = [...addresses];
   await severalAtATime(wanted.length, AT_A_TIME, async (at) => {
+    signal.throwIfAborted();
     const address = wanted[at];
     const file = files.get(address) ?? files.get(decoded(address));
     try {
@@ -179,7 +180,7 @@ async function filesOf(page: NotePage, { index, locked }: PdfHost): Promise<{ pi
       } else if (window.location.protocol === "file:" && file?.d !== undefined) {
         pictures.set(address, await copyOf(file.d, file.p));
       } else {
-        const answer = await fetch(address);
+        const answer = await fetch(address, { signal });
         if (!answer.ok) {
           throw new Error(String(answer.status));
         }
@@ -192,21 +193,9 @@ async function filesOf(page: NotePage, { index, locked }: PdfHost): Promise<{ pi
   return { pictures, names, missing };
 }
 
-const decoded = (address: string): string => {
-  try {
-    return decodeURIComponent(address);
-  } catch {
-    return address;
-  }
-};
-
 /** A picture from its copy among the documents of the data: a page opened from a file may show a picture, and may not read it */
 async function copyOf(place: string, path: string): Promise<Blob> {
-  const held = await loadData(place, WAIT);
-  if (typeof held !== "string") {
-    throw new Error("Could not read " + place);
-  }
-  return new Blob([fromBase64(held)], { type: kindOf(path) });
+  return new Blob([fromBase64(await loadText(place, WAIT))], { type: kindOf(path) });
 }
 
 /** Has the PDF made in a frame of its own, which is taken away with all it holds when it is done or the reader stops it */
@@ -236,8 +225,7 @@ function make(job: PdfJob, signal: AbortSignal, onPart: (part: number) => void):
       const news = event.data as PdfNews;
       if (news.vaultToSitePdf === "ready") {
         window.clearTimeout(late);
-        // To the page that is in the frame now, which is that of the site: a page from a file has no origin to name
-        frame.contentWindow?.postMessage({ vaultToSitePdfJob: job }, window.location.protocol === "file:" ? "*" : window.location.origin);
+        frame.contentWindow?.postMessage({ vaultToSitePdfJob: job }, pageOrigin());
       } else if (news.vaultToSitePdf === "progress") {
         onPart(news.part);
       } else if (news.vaultToSitePdf === "done") {

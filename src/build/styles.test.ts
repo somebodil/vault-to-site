@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fileOfData, URL_IN_CSS } from "./styles.ts";
+import { fileOfData, URL_IN_CSS, withUrls } from "./styles.ts";
 
 describe("fileOfData", () => {
   const bytes = Buffer.from(Array.from({ length: 30_000 }, (_, i) => (i * 7919) & 0xff));
@@ -36,5 +36,13 @@ describe("URL_IN_CSS", () => {
     });
     assert.deepEqual(found, ["app://local/Users/me/Vault/x.png", "y.png", "z.png"]);
     assert.equal(left, "a{b:url(-)} c{d:url(-)} e{f:url(-)}");
+  });
+});
+
+describe("withUrls", () => {
+  it("writes each address of an image-set with url, and leaves everything else", () => {
+    assert.equal(withUrls(`a{b:image-set("x.png" 1x, 'y.png' 2x)}`), `a{b:image-set(url("x.png") 1x, url('y.png') 2x)}`);
+    const same = 'a{b:-webkit-image-set(url("x.png") 1x, url(y.png) type("image/png") 2x);content:"image-set"} c{d:image-set(linear-gradient(red, blue) 1x}';
+    assert.equal(withUrls(same), same);
   });
 });

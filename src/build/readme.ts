@@ -65,7 +65,7 @@ const TEXT = {
     "app/         the script, the style sheet and the font of the site, and their licenses (LICENSES.txt; not locked: nothing of the notes is in them)",
     "data/        the notes, the pictures and other files, and what the search looks through, all locked",
     "",
-    "Not locked: how many files there are, how large they are, and when the site was built. The names and the text of the notes, the folders and the files are locked.",
+    "Not locked: how many files there are, how large they are, and the version of the plugin. The names and the text of the notes, the folders and the files are locked.",
     "",
     LINES.made,
   ],

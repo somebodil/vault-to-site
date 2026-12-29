@@ -13,10 +13,6 @@ export function dressLists(root: ParentNode, triangle: string, canFold: boolean)
   }
   for (const item of Array.from(root.querySelectorAll("li"))) {
     const first = item.firstChild;
-    if (first instanceof Element && (first.classList.contains("list-bullet") || first.classList.contains("list-collapse-indicator"))) {
-      // Dressed before
-      continue;
-    }
     if (item.parentElement?.localName === "ul") {
       item.insertBefore(el("span", { cls: "list-bullet" }), first);
     }
@@ -51,13 +47,10 @@ export function dressPdfs(root: ParentNode): void {
 
 /**
  * Gives every embedded note the corner that opens it, as the reading view of
- * Obsidian does. A press on it is heard by the page.
+ * Obsidian does. A press on it is heard by what shows the note (`pressed` in main.ts).
  */
 export function dressEmbeds(root: ParentNode, corner: string): void {
   for (const embed of Array.from(root.querySelectorAll(".markdown-embed[data-v2s-open]"))) {
-    if (Array.from(embed.children).some((child) => child.classList.contains("markdown-embed-link"))) {
-      continue;
-    }
     embed.appendChild(el("div", { cls: "markdown-embed-link", attr: { "aria-label": "Open link", role: "button" } }, iconNodes(corner)));
   }
 }

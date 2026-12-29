@@ -11,8 +11,8 @@ import { snippetsWithout } from "./snippets.ts";
  * Builds the site with the settings saved in the vault, with no dialog: for
  * a build that nobody looks over, as one on a server after every push. What
  * goes in, how far the build is and what came of it are said in a notice.
- * What is wrong is said there too, and thrown: whatever started the command
- * sees it fail. It waits first until Obsidian has read the notes, as when it
+ * What is wrong is said there too, and thrown: a program that calls
+ * `buildSaved()` sees it fail. It waits first until Obsidian has read the notes, as when it
  * is run right after Obsidian starts.
  *
  * The dialog is where a person looks over the list of what goes in. Here
@@ -20,7 +20,7 @@ import { snippetsWithout } from "./snippets.ts";
  * `publish: true`), so that a note does not go in by being new. Told nothing,
  * the whole vault goes in.
  *
- * @param saved what `data.json` holds, as it was read: a setting with a mistake in it makes the build fail, and is not passed over
+ * @param saved what `data.json` holds, as Obsidian read it (`givenProblems`): a setting with a mistake in it makes the build fail, and is not passed over
  * @param keepSalt saves a salt this build made for the lock, as the dialog does
  * @param stop held by the plugin, which sets it when it is turned off: there is no dialog to stop the build from
  * @returns what came of the build, as the notice says it
@@ -42,13 +42,12 @@ export async function buildSaved(app: App, saved: () => Promise<unknown>, versio
 
 /** @returns the lines that say what came of the build */
 async function build(app: App, saved: unknown, version: string, keepSalt: (salt: string) => Promise<void>, stop: { now: boolean }, say: (message: string) => void): Promise<string[]> {
-  const data = typeof saved === "object" && saved !== null && !Array.isArray(saved) ? (saved as Record<string, unknown>) : {};
   // A setting that cannot be read is not passed over: the site would be built without the rule it was written for
-  const problems = givenProblems(data);
+  const problems = givenProblems(saved);
   if (problems.length > 0) {
     throw new Error(`${problems.join(" ")} A site is not built with settings that cannot be read.`);
   }
-  let told = readSettings(data);
+  let told = readSettings(saved);
   // The ticks as the vault has its paths, and each of them a folder or file that is there
   const ticks = givenTicks(told.ticks, normalizePath, (path) => app.vault.getAbstractFileByPath(path) !== null);
   if (ticks.problems.length > 0) {
@@ -94,7 +93,7 @@ async function build(app: App, saved: unknown, version: string, keepSalt: (salt:
     true,
   );
   return [
-    `Built the site in ${result.place}: ${going}${result.salt === null ? "" : ", locked"}, ${String(Math.round(result.bytes / 1024))} KB, in ${(result.millis / 1000).toFixed(1)} s.`,
+    `Built the site in ${result.place}: ${going}${settings.password === "" ? "" : ", locked"}, ${String(Math.round(result.bytes / 1024))} KB, in ${(result.millis / 1000).toFixed(1)} s.`,
     ...choice.extra.map((file) => `"${file.from}" went in as "${file.to}".`),
     ...lines,
     ...(result.snippetsWithout.length === 0 ? [] : [snippetsWithout(result.snippetsWithout)]),

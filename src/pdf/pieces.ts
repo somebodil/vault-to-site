@@ -1,3 +1,4 @@
+import { HEADINGS } from "../viewer/note.ts";
 import { NEVER, type Piece, type Repeat, type Section } from "./pages.ts";
 
 /**
@@ -32,7 +33,6 @@ const LIST = 25;
 /** What part of a page is short */
 const SHORT_PART = 0.4;
 
-const HEADINGS = "h1, h2, h3, h4, h5, h6";
 /** What is one thing, however it is made */
 const WHOLE = "svg, img, hr, mjx-container, .math-block, .mermaid, .v2s-paper-name";
 

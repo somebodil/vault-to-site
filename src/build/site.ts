@@ -1,6 +1,6 @@
 import { type App, getIcon, loadPrism, normalizePath, parseLinktext, Platform, TFile } from "obsidian";
 import { signatureOf } from "../select/choose.ts";
-import { canLock, fromBase64, isSalt, keyedName, lock, LOCK_ROUNDS, lockKeys, lockText, masterKey, newSalt, passwordProblem, toBase64 } from "../lock.ts";
+import { canLock, fromBase64, isSalt, keyedName, lock, LOCK_ROUNDS, lockKeys, lockText, masterKey, passwordProblem, toBase64 } from "../lock.ts";
 import { placeOf, type Settings } from "../settings.ts";
 import {
   dataDocument,
@@ -34,7 +34,7 @@ import { siteReadme } from "./readme.ts";
 import { iconOfKind, kindOfProperty } from "./kinds.ts";
 import { mathStyles } from "./math.ts";
 import { type Prism, prismOf } from "./prism.ts";
-import { headingOf, renderNote, resourceMap, type RenderContext } from "./render.ts";
+import { fileOf, headingOf, renderNote, resourceMap, type RenderContext } from "./render.ts";
 import { chooseSnippets, noteClasses, type SnippetSheet, snippetSheet } from "./snippets.ts";
 import { shownValue, shownWords, soleLink } from "./words.ts";
 import { severalAtATime } from "./workers.ts";
@@ -71,14 +71,12 @@ interface BuildResult {
   mentions: Mention[];
   /** CSS snippets named by their names that went without, as the folder of snippets is not in the vault (`readSnippets`) */
   snippetsWithout: string[];
-  /** The salt of a locked site, and null for a site that everyone can read. No secret: the site says it. */
-  salt: string | null;
 }
 
 /** Thrown when the build was stopped from outside */
 export class BuildStopped extends Error {}
 
-/** A part of the text to search in is closed when it is this long, so that no single script gets large */
+/** A part of the text to search in is closed when it has this many notes, so that no single file gets large */
 const NOTES_A_PART = 100;
 
 /** What a zip archive can hold without the 64-bit form of the format. The site has some files of its own beside the notes. */
@@ -178,12 +176,11 @@ async function build(
     if (!canLock()) {
       throw new Error("This device has nothing to lock a site with. Build without a password, or on another device.");
     }
-    if (settings.salt !== "" && !isSalt(settings.salt)) {
+    if (!isSalt(settings.salt)) {
       throw new Error('The salt of the lock cannot be read: it is 16 bytes or more, written as base64. Leave "salt" empty to have a new one made.');
     }
-    const salt = settings.salt !== "" ? settings.salt : newSalt();
-    const keys = await lockKeys(await masterKey(settings.password, salt, LOCK_ROUNDS));
-    locks = { keys, salt };
+    const keys = await lockKeys(await masterKey(settings.password, settings.salt, LOCK_ROUNDS));
+    locks = { keys, salt: settings.salt };
     // The names of the files are made of their paths with a key: the names of a site that is not locked can be
     // made by anyone, who would so learn whether a path they think of is in the site
     const paths = [...choice.notes, ...choice.files, ...choice.extra.map((file) => OWN_PATH + file.to)];
@@ -211,6 +208,15 @@ async function build(
   /** Writes a document of the data: locked, in a locked site */
   const writeData = async (path: string, data: NotePage | SearchPart): Promise<void> => {
     await output.text(path, dataDocument(sealed === null ? data : await lockText(sealed.keys, path, JSON.stringify(data))));
+  };
+
+  /** Writes a style sheet: at `open`, or locked at `locked` in a locked site */
+  const writeSheet = async (css: string, open: string, locked: string): Promise<void> => {
+    if (sealed === null) {
+      await output.text(open, css);
+    } else {
+      await output.text(locked, dataDocument(await lockText(sealed.keys, locked, css)));
+    }
   };
 
   const total = choice.notes.length + layout.copies.length + ownFiles.length + 1;
@@ -271,8 +277,7 @@ async function build(
     const to = (Array.isArray(value) ? value : [value]).map((item) => {
       const linked = typeof item === "string" ? soleLink(item) : null;
       const { path, subpath } = parseLinktext(linked ?? "");
-      const target = linked === null ? null : path === "" ? source : app.metadataCache.getFirstLinkpathDest(path, source)?.path;
-      const id = target === null || target === undefined ? undefined : noteIds.get(target);
+      const id = linked === null ? undefined : noteIds.get(fileOf(path, source, app)?.path ?? "");
       return id === undefined ? null : noteAddress(id, headingOf(subpath));
     });
     return to.some((address) => address !== null) ? [key, shownValue(value), kind, to] : [key, shownValue(value), kind];
@@ -291,7 +296,6 @@ async function build(
     const page: NotePage = {
       html: "",
       props: Object.entries(cache?.frontmatter ?? {})
-        .filter(([key]) => key !== "position")
         .map(([key, value]) => propertyOf(key, value as PropertyValue, path)),
       h: (cache?.headings ?? []).map((heading) => [heading.level, shownWords(heading.heading)]),
     };
@@ -367,20 +371,10 @@ async function build(
       // The sheet of the formulas, which the MathJax of the plugin draws (math.ts). In the cascade layer below
       // that of the site (viewer.css): the site styles the box of a formula over what MathJax says, and a
       // snippet, which is in no layer, styles it over both.
-      const mathCss = `@layer v2s-math {\n${mathStyles()}}\n`;
-      if (sealed === null) {
-        await output.text(MATH_STYLES, mathCss);
-      } else {
-        // Locked as the notes are, as it was when it said which signs the formulas use
-        await output.text(LOCKED_STYLES, dataDocument(await lockText(sealed.keys, LOCKED_STYLES, mathCss)));
-      }
+      await writeSheet(`@layer v2s-math {\n${mathStyles()}}\n`, MATH_STYLES, LOCKED_STYLES);
       if (snippets.css !== "") {
-        // After the sheet of the site, so that a snippet can change what it says. Locked as the notes are: it is written for them.
-        if (sealed === null) {
-          await output.text(SNIPPET_STYLES, snippets.css);
-        } else {
-          await output.text(LOCKED_SNIPPETS, dataDocument(await lockText(sealed.keys, LOCKED_SNIPPETS, snippets.css)));
-        }
+        // After the sheet of the site, so that a snippet can change what it says. A snippet is written for the notes, and locked as they are.
+        await writeSheet(snippets.css, SNIPPET_STYLES, LOCKED_SNIPPETS);
       }
       for (const resource of snippets.resources) {
         await output.binary("app/" + resource.name, resource.bytes);
@@ -481,7 +475,6 @@ async function build(
       unfinished: unfinished.sort(),
       mentions: mentions.found(),
       snippetsWithout: snippets.without,
-      salt: sealed?.salt ?? null,
     };
   } catch (error) {
     await output.abort().catch(() => undefined);

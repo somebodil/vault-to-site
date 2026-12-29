@@ -1,6 +1,9 @@
 import { readNoteAddress, type NotePage } from "../site-format.ts";
 import { el } from "./dom.ts";
-import { classesOf, findHeading, noteBlocks, noteNodes } from "./note.ts";
+import { classesOf, findHeading, headingText, noteBlocks, noteNodes } from "./note.ts";
+
+/** What a press in a note has done: something in the note, or something that leaves it, as a search. Null for nothing. */
+export type Pressed = "stays" | "leaves" | null;
 
 export interface PreviewHost {
   /** True for a note of the site: only notes have a preview */
@@ -8,6 +11,8 @@ export interface PreviewHost {
   load(id: string): Promise<NotePage | null>;
   /** Gives the note in the preview what the page gives a note after it is drawn */
   dress(view: HTMLElement): void;
+  /** Does what a press on this does in a note, as folding a callout. See `Pressed`. */
+  press(target: Element): Pressed;
   /** For a locked site: see `noteNodes` */
   prepare?: (root: ParentNode) => void;
 }
@@ -63,16 +68,23 @@ export function watchPreviews(root: HTMLElement, host: PreviewHost): void {
     mine.style.left = `${String(Math.max(8, Math.min(at.left, window.innerWidth - box.width - 8)))}px`;
     mine.style.top = `${String(below ? Math.min(at.bottom + 6, window.innerHeight - box.height - 8) : at.top - box.height - 6)}px`;
     if (heading !== "") {
-      findHeading(Array.from(view.querySelectorAll("[data-heading]")), (h) => h.getAttribute("data-heading") ?? "", heading)?.scrollIntoView({ block: "start" });
+      findHeading(Array.from(view.querySelectorAll("[data-heading]")), headingText, heading)?.scrollIntoView({ block: "start" });
     }
     mine.addEventListener("mouseenter", () => window.clearTimeout(leaving));
     mine.addEventListener("mouseleave", () => {
       leaving = window.setTimeout(close, LINGER);
     });
     mine.addEventListener("click", (event) => {
-      const anchor = event.target instanceof Element ? event.target.closest("a[href^='#']") : null;
+      if (!(event.target instanceof Element)) {
+        return;
+      }
+      const pressed = host.press(event.target);
+      if (pressed === "leaves") {
+        close();
+      }
+      const anchor = event.target.closest("a[href^='#']");
       const href = anchor?.getAttribute("href") ?? "";
-      if (anchor === null) {
+      if (pressed !== null || anchor === null) {
         return;
       }
       if (href.startsWith("#/")) {

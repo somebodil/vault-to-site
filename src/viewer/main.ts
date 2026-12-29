@@ -1,6 +1,6 @@
 import { noteLines } from "../lines.ts";
 import type { LockKeys } from "../lock.ts";
-import { fileAddress, lineAddress, type NotePlace, readNoteAddress, type SiteGlobal, type SiteIndex, titleOf } from "../site-format.ts";
+import { fileAddress, lineAddress, noteAddress, type NotePlace, readNoteAddress, type SiteGlobal, type SiteIndex, titleOf } from "../site-format.ts";
 import { isAppleDevice } from "./apple.ts";
 import { chosenTheme, el, iconButton, kept, loadData, openModal, setIcon } from "./dom.ts";
 import { createFind } from "./find-in-files.ts";
@@ -12,8 +12,8 @@ import { ACTIONS, defaultsOf, hotkeyOf, isTyped, readHotkeys, sameHotkey, writeH
 import { lineView } from "./line-view.ts";
 import { lockAgain, lockedData, lockedFiles, openLocked } from "./lock.ts";
 import { outlineView } from "./outline.ts";
-import { classesOf, copyText, fileView, findHeading, noteBlocks, noteClassSetter, noteNodes, noteOfAddress, propertiesView, sameAddress, savedAddress } from "./note.ts";
-import { watchPreviews } from "./preview.ts";
+import { classesOf, copyText, fileView, findHeading, headingText, noteBlocks, noteClassSetter, noteNodes, noteOfAddress, ownHeadings, propertiesView, sameAddress, savedAddress } from "./note.ts";
+import { type Pressed, watchPreviews } from "./preview.ts";
 import { closePrompt } from "./prompt.ts";
 import { openSettings } from "./settings.ts";
 import { pdfButton } from "./pdf.ts";
@@ -73,7 +73,7 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
     applyTheme();
   });
   /** What is told when the look changes: the graphs paint with its colors */
-  const onLook: (() => void)[] = [];
+  const onLook = new Set<() => void>();
   const applyTheme = (): void => {
     body.classList.toggle("theme-dark", theme === "dark");
     body.classList.toggle("theme-light", theme !== "dark");
@@ -117,7 +117,7 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
   }
   /** Opens a note, at a line of it or at its top: in this tab, or in a new one */
   const goToNote = (id: string, line: number | null, newTab: boolean): void => {
-    const address = line === null ? "#/" + id : lineAddress(id, [line, line]);
+    const address = line === null ? noteAddress(id) : lineAddress(id, [line, line]);
     if (newTab) {
       window.open(new URL(address, window.location.href).href, "_blank", "noopener");
       return;
@@ -140,7 +140,6 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
   });
   const sizer = el("div", { cls: "markdown-preview-sizer markdown-preview-section" });
   const viewClass = index.viewClass;
-  const canFold = (what: "headings" | "lists"): boolean => ` ${viewClass} `.includes(` allow-fold-${what} `);
   // A box of a task or of a property shows what the note says. It is not for ticking: nothing would keep the tick.
   document.addEventListener(
     "click",
@@ -252,7 +251,7 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
       // A heading on the page that the list does not know, as one inside a callout, does not shift the others.
       const text = outlineHeadings[at]?.[1] ?? "";
       const before = outlineHeadings.slice(0, at).filter(([, other]) => other === text).length;
-      const own = ownHeadings();
+      const own = ownHeadings(sizer);
       const same = own.filter((h) => headingText(h) === text);
       const target = same[before] ?? same[0] ?? own[at];
       if (target !== undefined) {
@@ -278,28 +277,23 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
   const localGraph = graphView({
     ...graphHost,
     go(id) {
-      window.location.hash = "#/" + id;
+      window.location.hash = noteAddress(id);
     },
   });
-  onLook.push(() => localGraph.repaint());
-  let isGraphOpen = false;
+  onLook.add(localGraph.repaint);
   const openGraph = (): void => {
-    // The button keeps the keyboard after it was pressed: pressing it again is not a second graph
-    if (isGraphOpen) {
-      return;
-    }
-    isGraphOpen = true;
     const whole = graphView({
       ...graphHost,
       go(id) {
         closeGraph();
-        window.location.hash = "#/" + id;
+        window.location.hash = noteAddress(id);
       },
     });
     const closeGraph = openModal(icons, "v2s-graph-modal", [whole.el], () => {
-      isGraphOpen = false;
+      onLook.delete(whole.repaint);
       whole.stop();
     });
+    onLook.add(whole.repaint);
     whole.show(Object.keys(index.notes), current === "" ? null : current);
   };
 
@@ -475,6 +469,12 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
     }
   };
   scrim.addEventListener("click", closeOnNarrow);
+  // Also for the note that is open already, whose address the browser tells nothing of
+  tree.el.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("a") !== null) {
+      closeOnNarrow();
+    }
+  });
 
   // A finger moves the note aside. While it does, the place of the note is set on the note itself: a class
   // or a variable would have the browser work out the styles of the whole note at every move.
@@ -520,6 +520,7 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
 
   /** Scrolls to something in the note, after opening the folded headings and the closed callouts that hide it */
   const bring = (target: Element, block: ScrollLogicalPosition): void => {
+    putBack = null;
     unfoldFor(sizer, target);
     openCallouts(sizer, target);
     target.scrollIntoView({ block });
@@ -653,10 +654,8 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
     setNoteClasses(classes);
     current = id;
     pdf.show(id);
-    dress(sizer, canFold("lists"));
-    if (canFold("headings")) {
-      addFolding(sizer, triangle);
-    }
+    dress(sizer, true);
+    addFolding(sizer, triangle);
     drawOutline(headings);
     drawBacklinks(id);
     drawLocalGraph();
@@ -675,15 +674,8 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
     drawLocalGraph();
   };
 
-  /** The headings of the note itself, not those of notes embedded in it */
-  const ownHeadings = (): HTMLElement[] =>
-    Array.from(sizer.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")).filter((h) => h.closest(".markdown-embed") === null);
-
-  /** The text of a heading, as the outline and an address have it */
-  const headingText = (h: HTMLElement): string => h.getAttribute("data-heading") ?? h.textContent.trim();
-
   /** The heading an address names: as it is written, or else as Obsidian would still find it */
-  const headingEl = (heading: string): HTMLElement | null => findHeading(ownHeadings(), headingText, heading);
+  const headingEl = (heading: string): HTMLElement | null => findHeading(ownHeadings(sizer), headingText, heading);
 
   const drawOutline = (headings: [number, string][]): void => {
     outlineHeadings = headings;
@@ -701,27 +693,24 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
     backlinks.replaceChildren(
       ...from.map((other) =>
         el("div", { cls: "tree-item" }, [
-          el("a", { cls: "tree-item-self is-clickable", attr: { href: "#/" + other.id } }, [el("div", { cls: "tree-item-inner", text: titleOf(other.path) })]),
+          el("a", { cls: "tree-item-self is-clickable", attr: { href: noteAddress(other.id) } }, [el("div", { cls: "tree-item-inner", text: titleOf(other.path) })]),
         ]),
       ),
     );
   };
 
   // ---- What can be done inside a note ----
-  sizer.addEventListener("click", (event) => {
-    const target = event.target;
-    if (!(target instanceof Element)) {
-      return;
-    }
+  /** Does what a press on something in a note does, in the note that is shown and in that of a link */
+  const pressed = (target: Element): Pressed => {
     const tag = target.closest("[data-v2s-tag]");
     if (tag !== null) {
       find.open(tag.getAttribute("data-v2s-tag") ?? "");
-      return;
+      return "leaves";
     }
     const copy = target.closest(".copy-code-button");
     if (copy !== null) {
       void copyText(copy.closest("pre")?.querySelector("code")?.textContent ?? "");
-      return;
+      return "stays";
     }
     const fold = target.closest(".callout.is-collapsible > .callout-title");
     if (fold !== null) {
@@ -729,12 +718,19 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
       if (callout !== null) {
         foldCallout(callout, !callout.classList.contains("is-collapsed"));
       }
-      return;
+      return "stays";
     }
     const opener = target.closest(".markdown-embed-link");
     const embedded = opener?.closest("[data-v2s-open]")?.getAttribute("data-v2s-open");
     if (embedded !== null && embedded !== undefined) {
-      window.location.hash = "#/" + embedded;
+      window.location.hash = noteAddress(embedded);
+      return "leaves";
+    }
+    return null;
+  };
+  sizer.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element) || pressed(target) !== null) {
       return;
     }
     // A link to the place the address names already, as a second press on a link to a heading of this note:
@@ -793,9 +789,18 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
     isNote: (id) => index.notes[id] !== undefined,
     load: store.note,
     dress: (view) => dress(view, false),
+    press: pressed,
     prepare: takeLocked,
   });
 
+  /** Changes what the history of the browser has for this place, which some browsers do not let a page opened from a file */
+  const replaceState = (state: unknown, address?: string): void => {
+    try {
+      window.history.replaceState(state, "", address);
+    } catch {
+      // It stays as it was
+    }
+  };
   // Where a note is scrolled to is kept with its place in the history of the browser
   let noting = 0;
   scroller.addEventListener(
@@ -807,11 +812,7 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
         // Nor while another note is on its way: the address is that note's by then, and so is its place in the
         // history of the browser, which this place of the note that is still shown would be written into.
         if (current !== "" && putBack === null && noteOfAddress(window.location.hash, firstId) === current) {
-          try {
-            window.history.replaceState({ id: current, scroll: scroller.scrollTop }, "");
-          } catch {
-            // Some browsers do not keep it for a page opened from a file
-          }
+          replaceState({ id: current, scroll: scroller.scrollTop });
         }
       }, 150);
     },
@@ -861,7 +862,7 @@ function start(index: SiteIndex, keys: LockKeys | null): void {
     const saved = savedAddress(window.location.hash);
     if (saved !== null) {
       // Asked for once: the page that is loaded again, or come back to, shows the note and saves nothing
-      window.history.replaceState(window.history.state, "", saved);
+      replaceState(window.history.state, saved);
     }
     const place = readNoteAddress(window.location.hash);
     const isPicked = picked;

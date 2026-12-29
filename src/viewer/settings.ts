@@ -27,11 +27,19 @@ export interface SettingsHost {
  */
 export function openSettings(host: SettingsHost): void {
   const { icons, isMac } = host;
+  /** A row: what it sets, in words, and at its end what sets it */
+  const row = (cls: string, name: string, description: string | null, control: HTMLElement | null): HTMLElement =>
+    el("div", { cls: `setting-item ${cls}`.trimEnd() }, [
+      el("div", { cls: "setting-item-info" }, [el("div", { cls: "setting-item-name", text: name }), description === null ? null : el("div", { cls: "setting-item-description", text: description })]),
+      control,
+    ]);
+  const controlOf = (...children: HTMLElement[]): HTMLElement => el("div", { cls: "setting-item-control" }, children);
+
   /** Ends what waits for a key to be pressed, when something does */
   let stopRecording: (() => void) | null = null;
 
   const hotkeyRow = (action: Action): HTMLElement => {
-    const control = el("div", { cls: "setting-item-control" });
+    const control = controlOf();
     const draw = (): void => {
       stopRecording?.();
       const keys = host.hotkeys()[action];
@@ -73,7 +81,7 @@ export function openSettings(host: SettingsHost): void {
       control.replaceChildren(list, ...buttons);
     };
     draw();
-    return el("div", { cls: "setting-item" }, [el("div", { cls: "setting-item-info" }, [el("div", { cls: "setting-item-name", text: ACTIONS[action].name })]), control]);
+    return row("", ACTIONS[action].name, null, control);
   };
 
   /** Waits for a key to be pressed, and gives it. Escape, or a click elsewhere, waits no more. */
@@ -124,10 +132,7 @@ export function openSettings(host: SettingsHost): void {
     };
     onPress(box, flip);
     show();
-    return el("div", { cls: "setting-item mod-toggle" }, [
-      el("div", { cls: "setting-item-info" }, [el("div", { cls: "setting-item-name", text: name }), el("div", { cls: "setting-item-description", text: description })]),
-      el("div", { cls: "setting-item-control" }, [box]),
-    ]);
+    return row("mod-toggle", name, description, controlOf(box));
   };
 
   /** The size of the text, as the slider of Obsidian's Font size sets it, with the size it is at */
@@ -147,35 +152,23 @@ export function openSettings(host: SettingsHost): void {
       // How far the slider is filled: the browsers the site is made for do not all draw that
       slider.style.setProperty("--v2s-slider-at", String((size - TEXT_SIZE.least) / (TEXT_SIZE.most - TEXT_SIZE.least)));
       value.textContent = `${String(size)}px`;
-      restore.classList.toggle("v2s-hidden", size === TEXT_SIZE.normal);
+      restore.classList.toggle("v2s-gone", size === TEXT_SIZE.normal);
     };
     slider.addEventListener("input", () => {
       host.setTextSize(Number(slider.value));
       show();
     });
     show();
-    return el("div", { cls: "setting-item mod-slider" }, [
-      el("div", { cls: "setting-item-info" }, [
-        el("div", { cls: "setting-item-name", text: "Font size" }),
-        el("div", { cls: "setting-item-description", text: "The size of the text of the notes, in pixels." }),
-      ]),
-      el("div", { cls: "setting-item-control" }, [restore, value, slider]),
-    ]);
+    return row("mod-slider", "Font size", "The size of the text of the notes, in pixels.", controlOf(restore, value, slider));
   };
 
   const lockRow = (lock: () => void): HTMLElement => {
     const button = el("button", { text: "Lock" });
     button.addEventListener("click", lock);
-    return el("div", { cls: "setting-item" }, [
-      el("div", { cls: "setting-item-info" }, [
-        el("div", { cls: "setting-item-name", text: "Lock this site" }),
-        el("div", { cls: "setting-item-description", text: "Forget the password on this device. The site asks for it again." }),
-      ]),
-      el("div", { cls: "setting-item-control" }, [button]),
-    ]);
+    return row("", "Lock this site", "Forget the password on this device. The site asks for it again.", controlOf(button));
   };
 
-  const heading = (name: string): HTMLElement => el("div", { cls: "setting-item setting-item-heading" }, [el("div", { cls: "setting-item-info" }, [el("div", { cls: "setting-item-name", text: name })])]);
+  const heading = (name: string): HTMLElement => row("setting-item-heading", name, null, null);
 
   openModal(
     icons,

@@ -1,4 +1,4 @@
-import type { SiteIndex } from "../site-format.ts";
+import { noteAddress, type SiteIndex } from "../site-format.ts";
 import { el, iconNodes, setCollapsed } from "./dom.ts";
 
 /** A folder of the tree of the site */
@@ -133,7 +133,7 @@ export function treeView(root: Folder, index: SiteIndex, triangle: string, open:
       }
     }
     for (const file of folder.items) {
-      const row = el("a", { cls: "tree-item-self nav-file-title is-clickable", attr: { href: "#/" + file.id } }, [
+      const row = el("a", { cls: "tree-item-self nav-file-title is-clickable", attr: { href: noteAddress(file.id) } }, [
         el("div", { cls: "tree-item-inner nav-file-title-content", text: file.name }),
         file.tag === "" ? null : el("div", { cls: "nav-file-tag", text: file.tag }),
       ]);

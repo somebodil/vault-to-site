@@ -53,17 +53,28 @@ export function onPress(target: HTMLElement, act: () => void): void {
 
 /**
  * Opens a dialog of the site, as the settings and the graph of the site are:
- * a button closes it, and so do Escape and a click beside it. Gives back what
- * closes it.
+ * a button closes it, and so do Escape and a click beside it. Until then the
+ * page behind it takes no key and no click. Gives back what closes it.
  *
  * @param cls a class of the dialog, for what is its own
  * @param onClose told when the dialog closes
  */
 export function openModal(icons: Record<string, string>, cls: string, content: Node[], onClose: () => void): () => void {
+  const page = document.querySelector<HTMLElement>(".v2s-app");
+  const pressed = document.activeElement;
+  const setInert = (on: boolean): void => {
+    if (page !== null) {
+      page.inert = on;
+    }
+  };
   const close = (): void => {
     onClose();
     window.removeEventListener("keydown", onKey);
     modal.remove();
+    setInert(false);
+    if (pressed instanceof HTMLElement) {
+      pressed.focus({ preventScroll: true });
+    }
   };
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === "Escape") {
@@ -76,6 +87,7 @@ export function openModal(icons: Record<string, string>, cls: string, content: N
   const modal = el("div", { cls: "modal-container mod-dim v2s-modal" }, [bg, el("div", { cls: `modal ${cls}` }, [closeButton, ...content])]);
   bg.addEventListener("click", close);
   window.addEventListener("keydown", onKey);
+  setInert(true);
   document.body.appendChild(modal);
   return close;
 }
@@ -150,8 +162,7 @@ const SAY_AFTER_LOAD = 1000;
 const longest = (): number => (window.location.protocol === "file:" ? 5_000 : 60_000);
 
 /**
- * Loads a document of the data, `data/n/<id>.html` or `data/s/<n>.html`, and
- * gives back what it holds.
+ * Loads a document of the data (`dataDocument`), and gives back what it holds.
  *
  * The site has to work opened from a file, where a page may not read other
  * files: `fetch` is refused there. What a page may do there is show another
@@ -203,4 +214,13 @@ export function loadData(src: string, wait = longest()): Promise<unknown> {
     });
     document.body.appendChild(frame);
   });
+}
+
+/** Loads a document of the data that holds text: one of a locked site, or a file */
+export async function loadText(src: string, wait?: number): Promise<string> {
+  const held = await loadData(src, wait);
+  if (typeof held !== "string") {
+    throw new Error("Could not read " + src);
+  }
+  return held;
 }
