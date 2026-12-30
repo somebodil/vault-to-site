@@ -108,7 +108,12 @@ function writeOutline(file: PdfFile, headings: { level: number; text: string; y:
     open[open.length - 1].inner.push(entry);
     open.push(entry);
   }
-  const ends = ({ inner }: Entry): string => (inner.length === 0 ? "" : `/First ${String(inner[0].number)} 0 R/Last ${String(inner[inner.length - 1].number)} 0 R/Count ${String(inner.length)}`);
+  /** How many entries an entry shows when it is open, as all are: those under it, at every level */
+  const countOf = ({ inner }: Entry): number => inner.reduce((sum, one) => sum + 1 + countOf(one), 0);
+  const ends = (entry: Entry): string => {
+    const { inner } = entry;
+    return inner.length === 0 ? "" : `/First ${String(inner[0].number)} 0 R/Last ${String(inner[inner.length - 1].number)} 0 R/Count ${String(countOf(entry))}`;
+  };
   const write = (entry: Entry): void => {
     entry.inner.forEach((one, at) => {
       const beside = (at > 0 ? `/Prev ${String(entry.inner[at - 1].number)} 0 R` : "") + (at + 1 < entry.inner.length ? `/Next ${String(entry.inner[at + 1].number)} 0 R` : "");

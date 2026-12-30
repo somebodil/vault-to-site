@@ -1,18 +1,18 @@
 import { el, iconNodes } from "./dom.ts";
+import { HEADINGS } from "./note.ts";
 
 /** On what a folded heading hides */
 const FOLDED = "v2s-folded";
-const HEADINGS = new Set(["H1", "H2", "H3", "H4", "H5", "H6"]);
 
 /** The heading a block of a note is, or null for a block of another kind. A block is a `div` around what it holds. */
 function headingOf(block: Element): Element | null {
   const inner = block.firstElementChild;
-  return inner !== null && HEADINGS.has(inner.tagName) ? inner : null;
+  return inner?.matches(HEADINGS) === true ? inner : null;
 }
 
 /** The level of a heading element, or 0 for no heading */
 function levelOf(heading: Element | null): number {
-  return heading === null ? 0 : Number(heading.tagName.charAt(1));
+  return heading === null ? 0 : Number(heading.localName.charAt(1));
 }
 
 /**

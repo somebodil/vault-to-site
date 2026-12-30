@@ -1,6 +1,7 @@
 import { newSalt, passwordProblem } from "../lock.ts";
 import { type App, Modal, normalizePath, Setting, type TextAreaComponent, type TextComponent } from "obsidian";
 import { pdfRule, planSite, readVault } from "../build/plan.ts";
+import { count, unfinishedNotes } from "../build/said.ts";
 import { BuildStopped, buildSite } from "../build/site.ts";
 import { ALL_SNIPPETS, chooseSnippets, snippetFolderOf, snippetNames, snippetsWithout } from "../build/snippets.ts";
 import { signatureOf, type Choice, type VaultFile } from "../select/choose.ts";
@@ -513,7 +514,7 @@ export class BuildModal extends Modal {
           : `The site is the folder "${result.place}" in the vault. Open index.html in it with a browser.`,
       ];
       if (result.unfinished.length > 0) {
-        lines.push(`${count(result.unfinished.length, "note")} had a part that did not arrive in time, and went in as far as it had come, or as its code where nothing had: ${result.unfinished.join(", ")}`);
+        lines.push(unfinishedNotes(result.unfinished));
       }
       if (result.failed.length > 0) {
         lines.push(`${count(result.failed.length, "note")} could not be drawn, and the site says so in their place: ${result.failed.map((x) => x.path).join(", ")}`);
@@ -552,10 +553,6 @@ async function keepAwake(): Promise<WakeLockSentinel | null> {
 
 function goneWarning(gone: string[]): string {
   return `Left out before, and no longer in the vault: ${gone.join(", ")}. If one of them was renamed outside Obsidian, as by a sync, it is ticked again under its new name. Look at the list.`;
-}
-
-function count(n: number, noun: string): string {
-  return `${String(n)} ${noun}${n === 1 ? "" : "s"}`;
 }
 
 function size(bytes: number): string {

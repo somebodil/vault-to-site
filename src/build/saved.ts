@@ -4,6 +4,7 @@ import { signatureOf } from "../select/choose.ts";
 import { givenProblems, givenTicks, readSettings, type Settings } from "../settings.ts";
 import { planSite } from "./plan.ts";
 import { whenReady } from "./ready.ts";
+import { count, unfinishedNotes } from "./said.ts";
 import { buildSite } from "./site.ts";
 import { snippetsWithout } from "./snippets.ts";
 
@@ -73,7 +74,7 @@ async function build(app: App, saved: unknown, version: string, keepSalt: (salt:
   if (choice.notes.length === 0) {
     throw new Error("No note would go into the site: none that is ticked passes the rules.");
   }
-  const going = `${String(choice.notes.length)} notes and ${String(choice.files.length)} other files`;
+  const going = `${count(choice.notes.length, "note")} and ${count(choice.files.length, "other file")}`;
   say(`Building the site: ${going}`);
   let tenths = 0;
   const result = await buildSite(
@@ -97,9 +98,6 @@ async function build(app: App, saved: unknown, version: string, keepSalt: (salt:
     ...choice.extra.map((file) => `"${file.from}" went in as "${file.to}".`),
     ...lines,
     ...(result.snippetsWithout.length === 0 ? [] : [snippetsWithout(result.snippetsWithout)]),
-    // As the dialog says it: a diagram or the block of a plugin that is not in the site as Obsidian would show it
-    ...(result.unfinished.length === 0
-      ? []
-      : [`${String(result.unfinished.length)} ${result.unfinished.length === 1 ? "note" : "notes"} had a part that did not arrive in time, and went in as far as it had come, or as its code where nothing had: ${result.unfinished.join(", ")}`]),
+    ...(result.unfinished.length === 0 ? [] : [unfinishedNotes(result.unfinished)]),
   ];
 }

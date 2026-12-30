@@ -10,12 +10,29 @@ const LARGE = 300_000;
 
 export type Drawable = HTMLImageElement | OffscreenCanvas;
 
-/** What a JPEG says of itself: how many colors it has, and whether it is to be turned */
-function readJpeg(bytes: Uint8Array): { width: number; height: number; colors: number; isTurned: boolean } | null {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+interface Jpeg {
+  width: number;
+  height: number;
+  /** How many colors it has: one for gray */
+  colors: number;
+  /** True when it is to be turned before it is shown, as a phone held upright writes it */
+  isTurned: boolean;
+}
+
+/** What a JPEG says of itself, or null for one that cannot be read here. A browser may show it all the same, as one whose notes of the camera are broken. */
+export function readJpeg(bytes: Uint8Array): Jpeg | null {
+  try {
+    return jpegOf(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+  } catch {
+    // It names a place that is not in the file
+    return null;
+  }
+}
+
+function jpegOf(view: DataView): Jpeg | null {
   let isTurned = false;
-  for (let at = 2; at + 9 < bytes.length && bytes[at] === 0xff; ) {
-    const kind = bytes[at + 1];
+  for (let at = 2; at + 9 < view.byteLength && view.getUint8(at) === 0xff; ) {
+    const kind = view.getUint8(at + 1);
     const size = view.getUint16(at + 2);
     if (kind === 0xe1 && view.getUint32(at + 4) === 0x45786966) {
       const start = at + 10;
@@ -26,7 +43,7 @@ function readJpeg(bytes: Uint8Array): { width: number; height: number; colors: n
       }
     }
     if (kind >= 0xc0 && kind <= 0xc3) {
-      return { height: view.getUint16(at + 5), width: view.getUint16(at + 7), colors: bytes[at + 9], isTurned };
+      return { height: view.getUint16(at + 5), width: view.getUint16(at + 7), colors: view.getUint8(at + 9), isTurned };
     }
     at += 2 + size;
   }

@@ -12,7 +12,7 @@ type: meta
 
 ## 목록
 
-- `src/`: 플러그인 코드 (`select/`: 사이트에 넣을 것 고르기, `build/`: 노트 그리기와 사이트·zip 쓰기, `ui/`: 대화상자, `pdf/`: 사이트에서 노트를 PDF로 만들기, `viewer/`: 사이트의 스크립트·스타일·글꼴, 줄 세기, 잠금, 설정).
+- `src/`: 플러그인 코드 (`select/`: 사이트에 넣을 것 고르기, `build/`: 노트 그리기와 사이트·zip 쓰기, `ui/`: 대화상자, `pdf/`: 사이트에서 노트를 PDF로 만들기, `viewer/`: 사이트의 스크립트·스타일·글꼴, 바로 아래: 설정, 잠금, 줄 세기, 사이트 파일의 꼴).
 - `test/`: 진짜 Obsidian 안의 시험 (`e2e.ts`, 시험할 글 `cases.json`, `probe.ts`).
 - `COMPATIBILITY.md`: Obsidian 버전 표와 하위호환을 지키는 방법.
 - `README.md`, `LICENSE`.

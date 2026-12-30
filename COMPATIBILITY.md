@@ -1,6 +1,6 @@
 # Which versions of Obsidian it works with, and how that is kept
 
-vault-to-site builds a site with what Obsidian promises to plugins: its API, as `obsidian.d.ts` has it. Around that, it uses a few things Obsidian does not promise to keep: how it reads Markdown where it tells a plugin nothing, what what it draws looks like, and what it lends. So the promise is made here, and kept by tests:
+vault-to-site builds a site with what Obsidian promises to plugins: its API, as `obsidian.d.ts` has it. Around that, it uses a few things Obsidian does not promise to keep: how it reads Markdown where it tells a plugin nothing, how what it draws looks, and what it lends. So the promise is made here, and kept by tests:
 
 **A version of vault-to-site works with every Obsidian from the oldest one below to the newest one there is. What a newer Obsidian changes in what it does not promise does not make a build fail, nor leave a part of a note empty: at worst, a part looks as it did in an older Obsidian, or shows the text it was written with.**
 
@@ -8,7 +8,7 @@ vault-to-site builds a site with what Obsidian promises to plugins: its API, as 
 
 | | Oldest that is promised | Tried by the tests | Tried by hand |
 | --- | --- | --- | --- |
-| A computer | 1.12.3 | 1.12.7 and the latest, on Linux x64 for every push and every week, and on a Mac before a release | 1.15.1 on a Mac, 1.16.2 on a Mac and on Linux |
+| A computer | 1.12.3 | 1.12.7 and the latest, on Linux x64 for every push and every week, and on a Mac before a release | 1.15.1 on a Mac, 1.16.2 on a Mac, on Linux and on Windows 11 |
 | A phone or a tablet | 1.12.3 | | 1.15.1 on an emulated Android phone |
 
 - **1.12.3 to 1.12.6** are promised by `manifest.json`, but not tried by the tests: owpr, which runs them, needs Obsidian 1.12.7, whose installer is the first to bring its command line.
